@@ -89,7 +89,7 @@ Desde el día 1 puedes abrir el **Cierre del mes anterior** en **Resumen**. El e
 
 Cada historia avanza automáticamente a los **30 segundos**. Toca a la izquierda para retroceder, toca a la derecha para avanzar o desliza. Puedes usar las flechas, pausar la reproducción y abrir cualquier pantalla desde la barra superior. La última pantalla deja elegir entre **Volver al inicio** y **Ver movimientos**.
 
-El cierre muestra el balance, la categoría con más gasto, el gasto más alto y el saldo bancario. La comparación indica el dinero y el porcentaje gastado de más o de menos respecto al mes anterior. Si ese mes tuvo 0 € de gasto, muestra la diferencia en euros. Los importes se calculan con los datos de ese dispositivo.
+El cierre muestra el balance, el porcentaje de ahorro, la categoría con más gasto, el gasto más alto y el saldo bancario. El porcentaje de ahorro divide el balance del mes entre sus ingresos. Un resultado negativo indica que gastaste más de lo que ingresaste. Si no hubo ingresos, el porcentaje queda sin calcular. La comparación indica el dinero y el porcentaje gastado de más o de menos respecto al mes anterior. Si ese mes tuvo 0 € de gasto, muestra la diferencia en euros. Los importes se calculan con los datos de ese dispositivo.
 
 En el iPhone, abre **Más → Ajustes → Notificaciones → Abrir atajo**. Usa el atajo **Pago de Mi Dinero** para crear el primer aviso. Luego abre ese aviso en **Recordatorios** y selecciona **Repetir → Cada mes**. Si prefieres el calendario, en el mismo panel puedes descargar e importar una cita recurrente con alerta. Ambas opciones proponen el día 1 a las 09:00, hora local.
 

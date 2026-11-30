@@ -22,9 +22,9 @@ interface StorySlide {
 }
 
 const slideDuration = 30_000
-const comparisonPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
+const storyPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
 
-function storySlides({ month, totals, closing, movementCount, expenseCount, spendingDays, largestExpense, previous }: MonthlyReport): StorySlide[] {
+function storySlides({ month, totals, closing, savingsRate, movementCount, expenseCount, spendingDays, largestExpense, previous }: MonthlyReport): StorySlide[] {
   const top = totals.breakdown[0]
   const slides: StorySlide[] = [{
     title: 'Balance del mes', tone: 'balance',
@@ -35,6 +35,20 @@ function storySlides({ month, totals, closing, movementCount, expenseCount, spen
           <div><span><ArrowDownLeft size={15} />Ingresos</span><strong className="money">{money(totals.income)}</strong></div>
           <div><span><ArrowUpRight size={15} />Gastos</span><strong className="money">{money(totals.expense)}</strong></div>
         </div>}
+    </>,
+  }, {
+    title: 'Porcentaje de ahorro', tone: 'savings',
+    content: <>
+      {savingsRate === null ? <p className="story-highlight">Sin ingresos registrados</p> :
+        <p className="story-amount story-savings-rate money" data-negative={savingsRate < 0}>{storyPercent.format(savingsRate)}</p>}
+      <p className="story-detail">{savingsRate === null ? 'Hace falta al menos un ingreso para calcular el porcentaje.'
+        : savingsRate < 0 ? 'Este mes gastaste más de lo que ingresaste.'
+        : savingsRate === 0 ? 'Tus ingresos y gastos netos se equilibraron.'
+        : 'Es la parte de tus ingresos que te quedó al cerrar el mes.'}</p>
+      <div className="story-metrics">
+        <div><span>Ingresos del mes</span><strong className="money">{money(totals.income)}</strong></div>
+        <div><span>Balance del mes</span><strong className="money">{money(totals.balance)}</strong></div>
+      </div>
     </>,
   }]
 
@@ -85,7 +99,7 @@ function storySlides({ month, totals, closing, movementCount, expenseCount, spen
         {difference === 0 ? <p className="story-highlight">Gastaste lo mismo</p> : <>
           <p className="story-highlight" data-spending={change}>Gastaste {change}</p>
           <FittedAmount cents={Math.abs(difference)} className="story-amount" />
-          {rate !== null && <p className="story-highlight" data-spending={change}>{rate < .001 ? '<0,1 %' : comparisonPercent.format(rate)} {change}</p>}
+          {rate !== null && <p className="story-highlight" data-spending={change}>{rate < .001 ? '<0,1 %' : storyPercent.format(rate)} {change}</p>}
         </>}
         {previous.expense > 0 ? <p className="story-detail">En {monthLabel(previous.month).toLocaleLowerCase('es')} gastaste <strong className="money">{money(previous.expense)}</strong>.</p>
           : <p className="story-detail">En {monthLabel(previous.month).toLocaleLowerCase('es')} no registraste gastos.</p>}

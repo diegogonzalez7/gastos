@@ -13,6 +13,7 @@ export function monthlyReport(entries: Entry[], openingCents: number, month: str
   const { closing } = accountBalances({ entries, openingCents }, month)
   return {
     month, totals, closing, largestExpense,
+    savingsRate: totals.income > 0 ? totals.balance / totals.income : null,
     movementCount,
     expenseCount: expenses.length,
     spendingDays: new Set(expenses.map(entry => entry.date)).size,

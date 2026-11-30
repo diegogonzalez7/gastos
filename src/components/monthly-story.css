@@ -136,6 +136,8 @@
   overflow-wrap: anywhere;
 }
 .story-amount { font-size: clamp(40px, 11vw, 65px); line-height: 1.1; font-weight: 620; }
+.story-savings-rate { color: var(--story-less); overflow-wrap: anywhere; }
+.story-savings-rate[data-negative="true"] { color: var(--story-more); }
 .story-detail, .story-caption { color: #c8dbd0; font-size: 14px; }
 .story-caption { border-top: 1px solid rgb(var(--story-color) / .26); padding-top: 10px; }
 .story-highlight { font-size: 20px; font-weight: 630; overflow-wrap: anywhere; }

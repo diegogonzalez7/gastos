@@ -35,6 +35,15 @@ test('un mes vacío no inventa gastos y mantiene su saldo acumulado', () => {
   assert.equal(report.closing, 379500)
 })
 
+test('la tasa de ahorro usa el balance del mes y requiere ingresos', () => {
+  assert.equal(monthlyReport(entries, 350000, '2026-11', '2026-09').savingsRate, .8941)
+  assert.equal(monthlyReport(entries, 350000, '2026-10', '2026-09').savingsRate, null)
+  assert.equal(monthlyReport(entries, 350000, '2027-01', '2026-09').savingsRate, null)
+  const salary = { ...entries[3], cents: 6000 }
+  assert.equal(monthlyReport([expense, salary], 0, '2026-11', '2026-09').savingsRate, -.5)
+  assert.equal(monthlyReport([expense, { ...salary, cents: expense.cents }], 0, '2026-11', '2026-09').savingsRate, 0)
+})
+
 test('septiembre abre el historial visible y una comparación puede partir de cero', () => {
   const august = { ...expense, date: '2026-08-31' }
   const september = monthlyReport([august], 0, '2026-09', '2026-09')
