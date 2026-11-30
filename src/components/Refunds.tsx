@@ -73,7 +73,7 @@ export function Refunds({ entry, selected, firstHistoryDay, today, onClose, onSa
 
   const title = confirm === 'delete' ? 'Eliminar reembolso' : confirm === 'discard' ? '¿Descartar cambios?'
     : editing ? (original ? 'Editar reembolso' : 'Registrar reembolso') : 'Reembolsos'
-  return <Modal title={title} onClose={requestClose} busy={busy}>
+  return <Modal title={title} onClose={requestClose} busy={busy} closeChangesContent={!!confirm || (editing && (dirty || refunds.length > 0))}>
     {confirm ? <div className="confirm-panel">
       <p>{confirm === 'delete' ? `Se eliminará el reembolso de ${money(original!.cents)} y se actualizarán los saldos.` : 'Los cambios de este reembolso se perderán si los descartas.'}</p>
       {error && <p className="form-error" role="alert">{error}</p>}

@@ -22,6 +22,7 @@ import { MonthlyStory, MonthlyStoryLink } from './components/MonthlyStory'
 import { monthlyReport } from './monthlyReport'
 import type { Reminder } from './reminders'
 import { DesignPicker } from './components/DesignPicker'
+import { MovementConfirmation } from './components/MovementConfirmation'
 import { cacheAppearance, designLabel, hasLandscape, savedDesign, savedTheme, type Design, type Theme } from './appearance'
 
 const pages = {
@@ -85,6 +86,9 @@ export default function App() {
   const [storyMonth, setStoryMonth] = useState<string | null>(null)
   const [seenReport, setSeenReport] = useState(savedSeenReport)
   const [toast, setToast] = useState<{ label: string, undo?: () => Promise<void> } | null>(null)
+  const [confirmation, setConfirmation] = useState<{ entry: Entry, fromReminder: boolean } | null>(null)
+  const dismissConfirmation = useCallback(() => setConfirmation(null), [])
+  const pageContent = useRef<HTMLDivElement>(null)
   const undoInProgress = useRef(false)
   const sequence = useRef(0)
 
@@ -179,6 +183,14 @@ export default function App() {
     ? monthlyReport(postedEntries, openingCents, storyMonth, firstHistoryMonth) : null,
   [postedEntries, openingCents, storyMonth, firstHistoryMonth, currentMonth])
   const wholeHistory = page === 'movimientos' && allMonths
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const animation = pageContent.current?.animate([
+      { opacity: .52, transform: 'translateY(6px)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 240, easing: 'cubic-bezier(.2, .75, .25, 1)' })
+    return () => animation?.cancel()
+  }, [month, wholeHistory])
   function notify(label: string, undo?: () => Promise<void>) { setToast({ label, undo }) }
   async function undoDeletion(action: () => Promise<void>) {
     if (undoInProgress.current) return
@@ -238,6 +250,15 @@ export default function App() {
     void reload()
     notify(message, undo)
   }
+  function movementSaved(entry: Entry) {
+    if (editor?.original) { saved(entry.date, 'Cambios guardados'); return }
+    setEntries(current => latestFirst([...current.filter(item => item.id !== entry.id), entry]))
+    setMonth(entry.date.slice(0, 7))
+    setToast(null)
+    setEditor(null)
+    setConfirmation({ entry, fromReminder: !!editor?.reminder })
+    void reload()
+  }
   function openMonthlyStory() {
     if (!reportLinkMonth) return
     if (unreadReport) {
@@ -281,7 +302,7 @@ export default function App() {
         </header>
         {loadState === 'error'
           ? <div className="storage-error" role="alert"><CircleAlert size={23} /><p>{loadError}</p><button className="secondary" onClick={reload}>Reintentar</button></div>
-          : loadState === 'ready' && <div key={page} className="page-content">
+          : loadState === 'ready' && <div key={page} ref={pageContent} className="page-content">
             {page === 'resumen' ? <>
               {reportLinkMonth && <div className="monthly-story-entry"><MonthlyStoryLink month={reportLinkMonth} unread={unreadReport} onClick={openMonthlyStory} /></div>}
               <Dashboard account={account} openingCents={openingCents} onOpening={() => setEditingOpening(openingCents)} entries={entries} month={month} firstHistoryDay={firstHistoryDay} today={today}
@@ -301,7 +322,7 @@ export default function App() {
     {editingOpening !== null && <OpeningBalance original={editingOpening} onClose={() => setEditingOpening(null)}
       onSaved={() => { setEditingOpening(null); void reload(); notify('Saldo inicial guardado') }} />}
     {editor && <Editor key={editor.original?.id ?? 'new'} draft={editor} firstHistoryDay={firstHistoryDay} today={today} onClose={closeEditor}
-      onDuplicate={entry => setEditor({ date: calendarDay(), copy: entry })} onSaved={saved} onFavorite={changeFavorite} onRefunds={openRefunds}
+      onDuplicate={entry => setEditor({ date: calendarDay(), copy: entry })} onSaved={movementSaved} onFavorite={changeFavorite} onRefunds={openRefunds}
       onDeleted={entry => saved(null, 'Movimiento eliminado', () => saveEntry(entry))} />}
     {refundDialog && <Refunds entry={refundDialog.entry} selected={refundDialog.selected} firstHistoryDay={firstHistoryDay} today={today} onClose={() => {
       if (!refundDialog.selected) edit(refundDialog.entry)
@@ -348,6 +369,7 @@ export default function App() {
       entries, openingCents, reminders, favorites, settings: { historyStart, theme, design },
     } : null} onClose={closeUtility} onBack={backToSettings}
       onRestored={() => { setUtility(null); void reload(); notify('Copia restaurada') }} />}
+    {confirmation && <MovementConfirmation {...confirmation} entries={postedEntries} onDismiss={dismissConfirmation} />}
     {toast && <div className="toast"><span className="toast-message" role="status"><Check size={17} />{toast.label}</span>
       {toast.undo && <button className="toast-undo" onClick={() => { if (toast.undo) void undoDeletion(toast.undo) }}>Deshacer</button>}
       <button aria-label="Ocultar aviso" onClick={() => setToast(null)}><X size={14} /></button>

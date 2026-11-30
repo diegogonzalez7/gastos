@@ -22,7 +22,7 @@
 .dialog.story-dialog {
   width: min(510px, calc(100% - 36px));
   border-radius: 24px;
-  background: #12241f;
+  background: transparent;
   color: #f3fbf5;
   border-color: #243c32;
   --surface: #203a30;
@@ -224,5 +224,5 @@
   .story-actions button { padding-inline: 9px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .story-dialog[open], .story-scene, .story-scene-content, .story-bar i { animation: none; }
+  .story-scene, .story-scene-content, .story-bar i { animation: none; }
 }

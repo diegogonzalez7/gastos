@@ -7,6 +7,16 @@ async function navigate(page: Page, label: string) {
   await expect(page.getByRole('heading', { name: label, level: 1 })).toBeVisible()
 }
 
+function movementConfirmation(page: Page) {
+  return page.getByRole('dialog', { name: /^(Gasto registrado|Ingreso registrado|Retirada registrada)$/ })
+}
+
+async function dismissMovementConfirmation(page: Page) {
+  const confirmation = movementConfirmation(page)
+  await confirmation.getByRole('button', { name: 'Cerrar confirmación' }).click()
+  await expect(confirmation).toHaveCount(0)
+}
+
 async function add(page: Page, concept: string, amount: string, date: string, category = 'food') {
   await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
   const dialog = page.getByRole('dialog')
@@ -16,7 +26,7 @@ async function add(page: Page, concept: string, amount: string, date: string, ca
   await dialog.getByLabel('Categoría').selectOption(category)
   await dialog.getByLabel('Fecha').fill(date)
   await dialog.getByRole('button', { name: 'Guardar movimiento' }).click()
-  await expect(dialog).toHaveCount(0)
+  await dismissMovementConfirmation(page)
 }
 
 async function backups(page: Page) {
@@ -308,6 +318,7 @@ test('nuevo movimiento, validación, tema y tamaño de pantalla', async ({ page 
   await expect(dialog.getByRole('alert')).toContainText('dos decimales')
   await dialog.getByLabel('Importe', { exact: true }).fill('1,25')
   await dialog.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
   await balance(page, '-1,25€')
   const appearance = await openAppearance(page)
   await appearance.getByRole('button', { name: 'Tema oscuro' }).click()
@@ -552,6 +563,7 @@ test('un favorito conserva importe y categoría y abre un movimiento con fecha d
   await expect(entry.getByLabel('Categoría')).toHaveValue('machine')
   await expect(entry.getByLabel('Fecha', { exact: true })).toHaveValue('2026-11-24')
   await entry.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
   await balance(page, '-0,90€')
 
   const openFavorite = async () => {
@@ -595,7 +607,7 @@ test('un ingreso en efectivo cuenta para el mes y conserva su forma de cobro en 
   const editor = page.getByRole('dialog')
   await expect(editor.getByRole('button', { name: 'Efectivo', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await editor.getByRole('button', { name: 'Guardar movimiento' }).click()
-  await expect(editor).toHaveCount(0)
+  await dismissMovementConfirmation(page)
   await balance(page, '1.020,00€')
   const bank = bankAmount(page)
   await expect(bank).toContainText('1.000,00')
@@ -665,7 +677,7 @@ test('el saldo bancario separa el efectivo y las retiradas del balance mensual a
   await dialog.getByLabel('Importe', { exact: true }).fill('20')
   await dialog.getByLabel('Fecha').fill('2026-11-19')
   await dialog.getByRole('button', { name: 'Guardar movimiento' }).click()
-  await expect(dialog).toHaveCount(0)
+  await dismissMovementConfirmation(page)
   await verifyBank('80,00')
   await page.reload()
   await verifyBank('80,00')
@@ -779,6 +791,7 @@ test('dos ventanas no sobrescriben una edición ya guardada', async ({ page, con
   await page.getByLabel('Importe', { exact: true }).fill('30')
   await page.getByLabel('Concepto').fill('Luz')
   await page.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
   const second = await context.newPage()
   await second.goto('./')
   await second.getByRole('button', { name: 'Editar Luz' }).click()
@@ -981,6 +994,7 @@ test('escribir la coma primero completa el cero y guarda el gasto en céntimos',
   await expect(amount).toHaveValue('0,90')
   await dialog.getByLabel('Categoría').selectOption('machine')
   await dialog.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
   await balance(page, '-0,90€')
   await expect(page.getByRole('button', { name: 'Editar Máquina Trabajo' })).toContainText('0,90\u202f€')
 
@@ -1038,6 +1052,7 @@ test('duplicar un movimiento permite confirmar una copia con fecha de hoy', asyn
   await dialog.getByRole('button', { name: 'Duplicar movimiento' }).click()
   await dialog.getByLabel('Importe', { exact: true }).fill('0,95')
   await dialog.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
   await balance(page, '-0,95€')
   await page.getByRole('button', { name: 'Mes anterior' }).click()
   await balance(page, '-0,90€')
@@ -1460,6 +1475,7 @@ test('el calendario oculta meses futuros y los formularios solo guardan hasta ho
   await editor.getByRole('button', { name: 'Gasto', exact: true }).click()
   await editor.getByRole('button', { name: 'Hoy', exact: true }).click()
   await editor.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
   await balance(page, '-10,00€')
 
   await page.getByRole('button', { name: 'Editar Compra de hoy' }).click()
@@ -1548,7 +1564,8 @@ test('registrar un gasto desde Recordatorios rellena los datos y confirma el pag
     await editor.getByLabel('Fecha', { exact: true }).fill('2026-11-24')
     await editor.getByRole('button', { name: 'Efectivo', exact: true }).click()
     await editor.getByRole('button', { name: 'Guardar gasto' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Gasto guardado y recordatorio marcado como pagado' })).toBeVisible()
+    await expect(movementConfirmation(page).getByRole('status')).toHaveText('Recordatorio marcado como pagado')
+    await dismissMovementConfirmation(page)
     await balance(page, '-13,00€')
 
     await otherEditor.getByRole('button', { name: 'Guardar gasto' }).click()
@@ -1571,4 +1588,48 @@ test('registrar un gasto desde Recordatorios rellena los datos y confirma el pag
   await expect(reminder).toContainText('Pagado')
   await reminder.click()
   await expect(dialog.getByRole('button', { name: 'Registrar gasto' })).toHaveCount(0)
+})
+
+test('al registrar un movimiento, la tarjeta muestra su signo y sus totales y se cierra con transición', async ({ page }) => {
+  await page.getByRole('button', { name: 'Mes anterior', exact: true }).click()
+  const receipt = movementConfirmation(page)
+  const amount = receipt.locator('.fitted-amount-value')
+  const metric = (label: string) => receipt.getByText(label, { exact: true }).locator('..').locator('dd')
+  async function register(kind: string, cents: string) {
+    await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
+    const editor = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+    await editor.getByRole('button', { name: kind, exact: true }).click()
+    await editor.getByLabel('Importe', { exact: true }).fill(cents)
+    await editor.getByRole('button', { name: 'Guardar movimiento' }).click()
+    await expect(receipt).toBeVisible()
+    await expect(editor).toHaveCount(0)
+  }
+
+  await register('Gasto', '12,50')
+  await expect(receipt.getByRole('heading')).toHaveText('Gasto registrado')
+  await expect(amount).toHaveText(/^-12,50\s*€$/)
+  await expect(metric('Gastos del mes')).toHaveText(/12,50/)
+  await expect(metric('Balance del mes')).toHaveText(/-12,50/)
+  const fastExit = await receipt.evaluate(dialog => {
+    ;(dialog as HTMLDialogElement).click()
+    return dialog.getAnimations().some(animation => animation.effect?.getTiming().duration === 140)
+  })
+  expect(fastExit).toBe(true)
+  await expect(receipt).toHaveCount(0)
+
+  await register('Ingreso', '100')
+  await expect(receipt.getByRole('heading')).toHaveText('Ingreso registrado')
+  await expect(amount).toHaveText(/^\+100,00\s*€$/)
+  await expect(metric('Ingresos del mes')).toHaveText(/100,00/)
+  await expect(metric('Balance del mes')).toHaveText(/87,50/)
+  await page.clock.fastForward(2500)
+  await expect(receipt).toHaveCount(0)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await register('Retirada', '20')
+  await expect(receipt.getByRole('heading')).toHaveText('Retirada registrada')
+  await expect(amount).toHaveText(/^-20,00\s*€$/)
+  await expect(metric('Retiradas del mes')).toHaveText(/20,00/)
+  await expect(metric('Balance del mes')).toHaveText(/87,50/)
+  await dismissMovementConfirmation(page)
 })

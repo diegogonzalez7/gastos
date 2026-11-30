@@ -109,7 +109,7 @@ export function Reminders({ reminders, onClose, onChange, onRegister }: {
   const sorted = [...reminders].sort((a, b) => Number(a.paid) - Number(b.paid) || a.at - b.at)
   const title = confirmDelete ? 'Eliminar recordatorio' : original ? 'Editar recordatorio' : form ? 'Nuevo recordatorio' : 'Recordatorios'
 
-  return <Modal title={title} onClose={back} busy={busy}>
+  return <Modal title={title} onClose={back} busy={busy} closeChangesContent={form !== null}>
     {confirmDelete && original ? <div className="confirm-panel">
       <p>Se eliminará el recordatorio de <strong>{original.title}</strong>.</p>
       <p>Si añadiste un aviso al calendario o a Recordatorios de Apple, elimínalo también allí.</p>

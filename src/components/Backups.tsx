@@ -185,7 +185,7 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
     {cloudError && <p className="form-error backup-feedback" role="alert">{cloudError}</p>}
   </>
 
-  return <Modal title={preview ? 'Confirmar restauración' : 'Copias de seguridad'} onClose={onClose} onBack={preview ? dismissPreview : onBack} busy={busy}>
+  return <Modal title={preview ? 'Confirmar restauración' : 'Copias de seguridad'} onClose={onClose} onBack={preview ? dismissPreview : onBack} busy={busy} backChangesContent={!!preview}>
     {preview && <div className="confirm-panel">
       <div className="file-preview"><FileCheck2 size={23} /><strong>{preview.file}</strong></div>
       <p>La copia contiene <strong>{preview.ledger.entries.length} {preview.ledger.entries.length === 1 ? 'movimiento' : 'movimientos'}</strong>.

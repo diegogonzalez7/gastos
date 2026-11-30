@@ -169,7 +169,7 @@
   --story-themed-accent: var(--accent);
 }
 :root[data-design] .dialog.story-dialog {
-  background: var(--story-themed-panel);
+  background: transparent;
   color: var(--story-themed-text);
   --surface: var(--story-themed-panel);
   --surface-hover: var(--story-themed-base);

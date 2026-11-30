@@ -1,0 +1,79 @@
+.movement-confirmation {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  border: 0;
+  background: rgb(8 12 11 / 58%);
+  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+}
+.movement-confirmation[open] { display: grid; animation: backdrop-in .26s ease both; }
+.movement-confirmation::backdrop { background: transparent; }
+.movement-confirmation-card {
+  margin: auto;
+  width: min(100%, 330px);
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: clamp(15px, 5vw, 23px);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--canvas);
+  text-align: center;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 35%);
+  animation: movement-card-in .36s cubic-bezier(.18, .9, .25, 1) both;
+}
+.movement-confirmation-check {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--active);
+  color: var(--accent);
+}
+.movement-confirmation-card h2 { font-size: 19px; }
+.movement-confirmation-amount {
+  width: 100%;
+  min-width: 0;
+  font-size: clamp(32px, 10vw, 43px);
+  font-weight: 730;
+  line-height: 1.15;
+  color: var(--danger);
+}
+.movement-confirmation[data-kind="income"] .movement-confirmation-amount { color: var(--positive); }
+.movement-confirmation-concept {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 650;
+}
+.movement-confirmation-detail { color: var(--secondary); font-size: 12px; }
+.movement-confirmation-totals {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 6px 0 0;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.movement-confirmation-totals > div { min-width: 0; padding: 9px 6px; }
+.movement-confirmation-totals > div + div { border-inline-start: 1px solid var(--line); }
+.movement-confirmation-totals dt { color: var(--secondary); font-size: 11px; }
+.movement-confirmation-totals dd { margin: 2px 0 0; font-weight: 650; font-size: 14px; overflow-wrap: anywhere; }
+.movement-confirmation .movement-confirmation-dismiss { min-height: 34px; padding: 4px 9px; color: var(--secondary); font-size: 12px; }
+@keyframes movement-card-in {
+  from { transform: translateY(14px) scale(.955); }
+  to { transform: none; }
+}

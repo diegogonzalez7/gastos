@@ -160,6 +160,8 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 
 ## Retiradas, deshacer y copias con preferencias
 
+- Las transiciones de navegación y formularios suavizan la entrada y el cierre. Los movimientos nuevos muestran una tarjeta temporal con importe, total por tipo y balance mensual.
+
 - [x] Las retiradas muestran Cuenta bancaria → Efectivo y se localizan con el filtro bancario.
 - [x] Deshacer recupera un movimiento borrado y sus reembolsos vinculados, o un reembolso borrado de forma individual.
 - [x] Las copias locales y de Dropbox pueden incluir favoritos, tema, diseño y mes de inicio. La restauración permite elegir qué opciones recuperar junto al historial.

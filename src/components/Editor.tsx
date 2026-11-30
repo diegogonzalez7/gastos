@@ -1,16 +1,16 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Banknote, Copy, RotateCcw, Trash2 } from 'lucide-react'
 import { calendarDay, categories, categoryIds, displayCategory, MAX_CONCEPT, money, monthLabel, netExpense, newEntryId, parseAmount, paymentSource, refundedCents, validDay, type CategoryId, type Entry, type Kind, type PaymentSource } from '../ledger'
 import { favoriteName, type Favorite } from '../favorites'
 import type { Reminder } from '../reminders'
 import { changeEntry, saveEntry, saveReminderPayment, storageMessage } from '../storage'
-import { AmountInput, Modal } from './ui'
+import { AmountInput, finishDialog, Modal } from './ui'
 
 export interface EditorDraft { original?: Entry, copy?: Entry, category?: CategoryId, date: string, favorite?: Favorite, mode?: 'favorite', reminder?: Reminder }
 
 export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, onRefunds, onSaved, onDeleted, onFavorite }: {
   firstHistoryDay: string, today: string,
-  draft: EditorDraft, onClose: () => void, onDuplicate: (entry: Entry) => void, onSaved: (date: string | null, message: string) => void,
+  draft: EditorDraft, onClose: () => void, onDuplicate: (entry: Entry) => void, onSaved: (entry: Entry) => void,
   onFavorite: (id: string, favorite: Favorite | null) => Promise<void>, onDeleted: (entry: Entry) => void,
   onRefunds: (entry: Entry) => void,
 }) {
@@ -35,6 +35,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const monthHintId = useId()
   const paymentLabelId = useId()
   const machineHintId = useId()
@@ -46,9 +47,11 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
     concept !== initialConcept || date !== draft.date || effectivePayment !== initialPayment
 
   function leave(action: 'close' | 'duplicate' | 'refunds') {
-    if (action === 'duplicate' && old) onDuplicate(old)
-    else if (action === 'refunds' && old) onRefunds(old)
-    else onClose()
+    void finishDialog(dialogRef.current, () => {
+      if (action === 'duplicate' && old) onDuplicate(old)
+      else if (action === 'refunds' && old) onRefunds(old)
+      else onClose()
+    })
   }
 
   function requestClose() {
@@ -92,7 +95,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
       if (old) await changeEntry(old, entry)
       else if (reminder) await saveReminderPayment(reminder, entry)
       else await saveEntry(entry)
-      onSaved(date, reminder ? 'Gasto guardado y recordatorio marcado como pagado' : old ? 'Cambios guardados' : 'Movimiento guardado')
+      await finishDialog(dialogRef.current, () => onSaved(entry))
     } catch (err) { setError(storageMessage(err)); setBusy(false) }
   }
 
@@ -102,7 +105,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
     setError('')
     try {
       if (oldFavorite) await onFavorite(oldFavorite.id, null)
-      else if (old) { await changeEntry(old, null); onDeleted(old) }
+      else if (old) { await changeEntry(old, null); await finishDialog(dialogRef.current, () => onDeleted(old)) }
     }
     catch (err) { setError(storageMessage(err)); setBusy(false) }
   }
@@ -110,7 +113,8 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   const title = discard ? '¿Descartar cambios?' : confirmDelete ? (oldFavorite ? 'Eliminar favorito' : 'Eliminar movimiento')
     : editingFavorite ? (oldFavorite ? 'Editar favorito' : 'Nuevo favorito')
     : reminder ? 'Registrar gasto' : old ? 'Editar movimiento' : draft.copy ? 'Duplicar movimiento' : 'Nuevo movimiento'
-  return <Modal title={title} onClose={requestClose} busy={busy}>
+  return <Modal title={title} onClose={requestClose} busy={busy} dialogRef={dialogRef}
+    closeChangesContent={!!discard || confirmDelete || dirty}>
     {discard ? <div className="confirm-panel">
       <p>Los cambios que has hecho en este formulario se perderán si los descartas.</p>
       <div className="action-row">

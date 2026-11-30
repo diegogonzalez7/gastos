@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type KeyboardEventHandler, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react'
 import {
   Coffee, Music, PawPrint, Scissors, Shirt, Utensils, BookOpen, BriefcaseBusiness, Gift, HeartPulse, House, Landmark, Laptop, Layers3,
   ChevronLeft, Plane, ReceiptText, ShoppingBag, ShoppingBasket, Ticket, TrainFront, X, type LucideIcon,
@@ -29,8 +29,8 @@ export function Brand() {
   </span>
 }
 
-export function FittedAmount({ cents, className }: { cents: number, className: string }) {
-  const amount = money(cents)
+export function FittedAmount({ cents, className, showSign = false }: { cents: number, className: string, showSign?: boolean }) {
+  const amount = (showSign && cents > 0 ? '+' : '') + money(cents)
   const amountBox = useRef<HTMLDivElement>(null)
   const amountMeasure = useRef<HTMLSpanElement>(null)
 
@@ -79,11 +79,26 @@ export function AmountInput({ label, value, onChange, selectOnFocus = false, req
   </label>
 }
 
-export function Modal({ title, children, onClose, onBack, busy = false, className = '', onKeyDown }: {
+export async function finishDialog(dialog: HTMLDialogElement | null, finish: () => void) {
+  if (!dialog) { finish(); return }
+  if (dialog.hasAttribute('data-exiting')) return
+  const sheet = dialog.querySelector<HTMLElement>('.sheet')!
+  dialog.setAttribute('data-exiting', '')
+  sheet.inert = true
+  await Promise.allSettled(sheet.getAnimations().map(animation => animation.finished))
+  if (dialog.isConnected) finish()
+}
+
+export function Modal({
+  title, children, onClose, onBack, busy = false, className = '', onKeyDown, dialogRef,
+  closeChangesContent = false, backChangesContent = false,
+}: {
   title: string, children: ReactNode, onClose: () => void, onBack?: () => void, busy?: boolean, className?: string,
-  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>,
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>, dialogRef?: RefObject<HTMLDialogElement | null>,
+  closeChangesContent?: boolean, backChangesContent?: boolean,
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const fallbackRef = useRef<HTMLDialogElement>(null)
+  const ref = dialogRef ?? fallbackRef
   const titleId = useId()
   useEffect(() => {
     const dialog = ref.current!
@@ -96,10 +111,14 @@ export function Modal({ title, children, onClose, onBack, busy = false, classNam
       dialog.style.height = viewport.height + 'px'
       dialog.style.maxHeight = viewport.height + 'px'
     }
+    let revealTimer: number
     const revealField = (event: FocusEvent) => {
       const field = event.target
       if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return
-      window.setTimeout(() => field.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300)
+      window.clearTimeout(revealTimer)
+      revealTimer = window.setTimeout(() => {
+        if (field === document.activeElement) field.scrollIntoView({ block: 'nearest' })
+      }, 300)
     }
     fitViewport()
     viewport?.addEventListener('resize', fitViewport)
@@ -108,22 +127,28 @@ export function Modal({ title, children, onClose, onBack, busy = false, classNam
     const original = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      window.clearTimeout(revealTimer)
       viewport?.removeEventListener('resize', fitViewport)
       viewport?.removeEventListener('scroll', fitViewport)
       dialog.removeEventListener('focusin', revealField)
       dialog.close()
       document.body.style.overflow = original
     }
-  }, [])
+  }, [ref])
+  function request(action: () => void, changesContent: boolean) {
+    if (busy || ref.current?.hasAttribute('data-exiting')) return
+    if (changesContent) action()
+    else void finishDialog(ref.current, action)
+  }
   return <dialog ref={ref} className={'dialog ' + className} aria-labelledby={titleId} onKeyDown={onKeyDown}
-    onCancel={event => { event.preventDefault(); if (!busy) onClose() }}
-    onClick={event => { if (event.target === ref.current && !busy) onClose() }}>
+    onCancel={event => { event.preventDefault(); request(onClose, closeChangesContent) }}
+    onClick={event => { if (event.target === ref.current) request(onClose, closeChangesContent) }}>
     <div className="sheet">
       <div className="sheet-handle" aria-hidden="true" />
       <div className="sheet-heading">
-        {onBack && <button type="button" className="icon-button sheet-back" aria-label="Volver" onClick={onBack} disabled={busy}><ChevronLeft size={21} /></button>}
+        {onBack && <button type="button" className="icon-button sheet-back" aria-label="Volver" onClick={() => request(onBack, backChangesContent)} disabled={busy}><ChevronLeft size={21} /></button>}
         <h2 id={titleId}>{title}</h2>
-        <button className="icon-button sheet-close" aria-label="Cerrar" onClick={onClose} disabled={busy}><X size={19} /></button>
+        <button className="icon-button sheet-close" aria-label="Cerrar" onClick={() => request(onClose, closeChangesContent)} disabled={busy}><X size={19} /></button>
       </div>
       {children}
     </div>
