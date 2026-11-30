@@ -72,7 +72,8 @@
 .movement-confirmation-totals > div + div { border-inline-start: 1px solid var(--line); }
 .movement-confirmation-totals dt { color: var(--secondary); font-size: 11px; }
 .movement-confirmation-totals dd { margin: 2px 0 0; font-weight: 650; font-size: 14px; overflow-wrap: anywhere; }
-.movement-confirmation .movement-confirmation-dismiss { min-height: 34px; padding: 4px 9px; color: var(--secondary); font-size: 12px; }
+.movement-confirmation-card:focus { outline: none; }
+.movement-confirmation .movement-confirmation-dismiss { min-height: 34px; margin-top: 8px; padding: 4px 9px; color: var(--secondary); font-size: 12px; }
 @keyframes movement-card-in {
   from { transform: translateY(14px) scale(.955); }
   to { transform: none; }

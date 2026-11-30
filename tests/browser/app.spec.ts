@@ -1607,6 +1607,9 @@ test('al registrar un movimiento, la tarjeta muestra su signo y sus totales y se
 
   await register('Gasto', '12,50')
   await expect(receipt.getByRole('heading')).toHaveText('Gasto registrado')
+  await expect(receipt.locator('.movement-confirmation-card')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(receipt.getByRole('button', { name: 'Cerrar confirmación' })).toBeFocused()
   await expect(amount).toHaveText(/^-12,50\s*€$/)
   await expect(metric('Gastos del mes')).toHaveText(/12,50/)
   await expect(metric('Balance del mes')).toHaveText(/-12,50/)

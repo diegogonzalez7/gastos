@@ -53,6 +53,7 @@ export function MovementConfirmation({ entry, entries, fromReminder, onDismiss }
 
   useEffect(() => {
     const dialog = dialogRef.current!
+    cardRef.current?.setAttribute('autofocus', '')
     dialog.showModal()
     const originalOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -67,7 +68,7 @@ export function MovementConfirmation({ entry, entries, fromReminder, onDismiss }
 
   return <dialog ref={dialogRef} className="movement-confirmation" aria-labelledby={titleId} data-kind={entry.kind}
     onClick={() => dismiss(true)} onCancel={event => { event.preventDefault(); dismiss(true) }}>
-    <div ref={cardRef} className="movement-confirmation-card">
+    <div ref={cardRef} className="movement-confirmation-card" tabIndex={-1}>
       <span className="movement-confirmation-check" aria-hidden="true"><Check size={22} strokeWidth={2.4} /></span>
       <h2 id={titleId}>{label.title}</h2>
       <FittedAmount cents={entry.kind === 'income' ? entry.cents : -entry.cents} className="movement-confirmation-amount" showSign />
@@ -78,7 +79,7 @@ export function MovementConfirmation({ entry, entries, fromReminder, onDismiss }
         <div><dt>Balance del mes</dt><dd className="money">{money(totals.balance)}</dd></div>
       </dl>
       {fromReminder && <p className="movement-confirmation-detail" role="status">Recordatorio marcado como pagado</p>}
-      <button className="text-button movement-confirmation-dismiss" type="button" autoFocus>Cerrar confirmación</button>
+      <button className="text-button movement-confirmation-dismiss" type="button">Cerrar confirmación</button>
     </div>
   </dialog>
 }
