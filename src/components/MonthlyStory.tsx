@@ -20,22 +20,28 @@ interface StorySlide {
   tone: string
   icon?: LucideIcon
   content: ReactNode
-  footer?: ReactNode
+  footer: ReactNode
 }
 
 const slideDuration = 30_000
 const storyPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
 
-function storySlides({ month, totals, closing, savingsRate, movementCount, expenseCount, spendingDays, largestExpense, previous }: MonthlyReport): StorySlide[] {
+function storySlides({ month, totals, opening, closing, savingsRate, movementCount, expenseCount, spendingDays, largestExpense, previous }: MonthlyReport): StorySlide[] {
   const top = totals.breakdown[0]
+  const [year, monthNumber] = month.split('-').map(Number)
+  const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  const bankChange = closing - opening
   const slides: StorySlide[] = [{
     title: 'Balance del mes', tone: 'balance',
     content: <FittedAmount cents={totals.balance} className="story-amount" />,
     footer: movementCount === 0 ? <p className="story-caption">No hay movimientos registrados en este mes.</p> :
-      <div className="story-metrics">
-        <div><span><ArrowDownLeft size={15} />Ingresos</span><strong className="money">{money(totals.income)}</strong></div>
-        <div><span><ArrowUpRight size={15} />Gastos</span><strong className="money">{money(totals.expense)}</strong></div>
-      </div>,
+      <>
+        {totals.expense > 0 && <p className="story-detail">Gasto medio diario <strong className="money">{money(Math.round(totals.expense / daysInMonth))}</strong></p>}
+        <div className="story-metrics">
+          <div><span><ArrowDownLeft size={15} />Ingresos</span><strong className="money">{money(totals.income)}</strong></div>
+          <div><span><ArrowUpRight size={15} />Gastos</span><strong className="money">{money(totals.expense)}</strong></div>
+        </div>
+      </>,
   }, {
     title: 'Porcentaje de ahorro', tone: 'savings', icon: PiggyBank,
     content: <>
@@ -45,6 +51,9 @@ function storySlides({ month, totals, closing, savingsRate, movementCount, expen
         : savingsRate < 0 ? 'Este mes gastaste más de lo que ingresaste.'
         : savingsRate === 0 ? 'Tus ingresos y gastos netos se equilibraron.'
         : 'Es la parte de tus ingresos que te quedó al cerrar el mes.'}</p>
+      {savingsRate !== null && totals.balance !== 0 && <p className="story-insight">
+        {totals.balance > 0 ? 'Ahorro en euros' : 'Gasto por encima de tus ingresos'} <strong className="money">{money(Math.abs(totals.balance))}</strong>
+      </p>}
     </>,
     footer: <div className="story-metrics">
       <div><span>Ingresos del mes</span><strong className="money">{money(totals.income)}</strong></div>
@@ -65,12 +74,15 @@ function storySlides({ month, totals, closing, savingsRate, movementCount, expen
         <FittedAmount cents={top.cents} className="story-amount" />
         <p className="story-detail">{percent(top.share)} de tus gastos del mes.</p>
       </>,
-      footer: totals.breakdown.length > 1 && <ul className="story-breakdown" aria-label="Siguientes categorías por gasto">
-        {totals.breakdown.slice(1, 3).map(item => <li key={item.category}>
-          <div><span>{categories[item.category].name}</span><strong className="money">{money(item.cents)}</strong></div>
-          <div className="story-bar" aria-hidden="true"><i style={{ '--share': item.share } as CSSProperties} /></div>
-        </li>)}
-      </ul>,
+      footer: totals.breakdown.length === 1 ? <p className="story-caption">Fue la única categoría con gastos este mes.</p> : <>
+        <p className="story-detail">{totals.breakdown.length} categorías con gastos</p>
+        <ul className="story-breakdown" aria-label="Siguientes categorías por gasto">
+          {totals.breakdown.slice(1, 4).map(item => <li key={item.category}>
+            <div><span>{categories[item.category].name}</span><strong className="money">{money(item.cents)}</strong></div>
+            <div className="story-bar" aria-hidden="true"><i style={{ '--share': item.share } as CSSProperties} /></div>
+          </li>)}
+        </ul>
+      </>,
     })
   }
 
@@ -82,6 +94,7 @@ function storySlides({ month, totals, closing, savingsRate, movementCount, expen
         <FittedAmount cents={netExpense(largestExpense)} className="story-amount" />
         <p className="story-highlight">{largestExpense.concept || categories[category].name}</p>
         <p className="story-detail">{dateLabel(largestExpense.date, { day: 'numeric', month: 'long' })}</p>
+        <p className="story-insight"><strong>{percent(netExpense(largestExpense) / totals.expense)}</strong> de tus gastos del mes</p>
       </>,
       footer: <p className="story-caption">{expenseCount} {expenseCount === 1 ? 'gasto' : 'gastos'} en {spendingDays} {spendingDays === 1 ? 'día' : 'días'}.</p>,
     })
@@ -91,6 +104,7 @@ function storySlides({ month, totals, closing, savingsRate, movementCount, expen
     const difference = totals.expense - previous.expense
     const rate = previous.expense > 0 ? Math.abs(difference) / previous.expense : null
     const change = difference > 0 ? 'más' : 'menos'
+    const maxExpense = Math.max(previous.expense, totals.expense)
     slides.push({
       title: 'Frente al mes anterior', tone: 'comparison', icon: ChartNoAxesColumn,
       content: difference === 0 ? <p className="story-highlight">Gastaste lo mismo</p> : <>
@@ -98,8 +112,12 @@ function storySlides({ month, totals, closing, savingsRate, movementCount, expen
         <FittedAmount cents={Math.abs(difference)} className="story-amount" />
         {rate !== null && <p className="story-highlight" data-spending={change}>{rate < .001 ? '<0,1 %' : storyPercent.format(rate)} {change}</p>}
       </>,
-      footer: previous.expense > 0 ? <p className="story-caption">En {monthLabel(previous.month).toLocaleLowerCase('es')} gastaste <strong className="money">{money(previous.expense)}</strong>.</p>
-        : <p className="story-caption">En {monthLabel(previous.month).toLocaleLowerCase('es')} no registraste gastos.</p>,
+      footer: <ul className="story-breakdown" aria-label="Gastos mensuales comparados">
+        {[previous, { month, expense: totals.expense }].map(item => <li key={item.month}>
+          <div><span>{monthLabel(item.month)}</span><strong className="money">{money(item.expense)}</strong></div>
+          {item.expense > 0 && <div className="story-bar" aria-hidden="true"><i style={{ '--share': item.expense / maxExpense } as CSSProperties} /></div>}
+        </li>)}
+      </ul>,
     })
   }
 
@@ -109,7 +127,13 @@ function storySlides({ month, totals, closing, savingsRate, movementCount, expen
       <FittedAmount cents={closing} className="story-amount" />
       <p className="story-detail">El saldo de tu cuenta bancaria al terminar {monthLabel(month).toLocaleLowerCase('es')}.</p>
     </>,
-    footer: <p className="story-caption">{movementCount} {movementCount === 1 ? 'movimiento registrado' : 'movimientos registrados'}.</p>,
+    footer: <>
+      <p className="story-detail">{movementCount} {movementCount === 1 ? 'movimiento registrado' : 'movimientos registrados'}.</p>
+      <div className="story-metrics">
+        <div><span>Saldo al empezar</span><strong className="money">{money(opening)}</strong></div>
+        <div><span>Variación del mes</span><strong className="money">{bankChange > 0 ? '+' : ''}{money(bankChange)}</strong></div>
+      </div>
+    </>,
   })
   return slides
 }
@@ -206,11 +230,13 @@ export function MonthlyStory({ report, onClose, onHistory, onHome }: {
               <p className="story-month">{monthLabel(report.month)}</p>
               <h3>{slide.title}</h3>
             </div>
-            {SlideIcon ? <div className="story-header-icon" aria-hidden="true"><SlideIcon size={28} strokeWidth={1.6} /></div> :
-              <img className="story-wallet-image" src={import.meta.env.BASE_URL + 'cartera.webp'} alt="" />}
+            <div className="story-header-illustration" aria-hidden="true">
+              {SlideIcon ? <div className="story-header-icon"><SlideIcon strokeWidth={1.6} /></div> :
+                <img className="story-wallet-image" src={import.meta.env.BASE_URL + 'cartera.webp'} alt="" />}
+            </div>
           </header>
           <div className="story-scene-details">{slide.content}</div>
-          {slide.footer && <footer className="story-scene-footer">{slide.footer}</footer>}
+          <footer className="story-scene-footer">{slide.footer}</footer>
         </div>
       </article>
     </div>

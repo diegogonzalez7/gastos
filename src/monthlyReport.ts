@@ -11,8 +11,9 @@ export function monthlyReport(entries: Entry[], openingCents: number, month: str
   const refundsCount = entries.reduce((count, entry) => count + (entry.refunds?.filter(refund => refund.date.startsWith(month)).length ?? 0), 0)
   const movementCount = movements.length + refundsCount
   const { closing } = accountBalances({ entries, openingCents }, month)
+  const opening = previousMonth < month ? accountBalances({ entries, openingCents }, previousMonth).closing : openingCents
   return {
-    month, totals, closing, largestExpense,
+    month, totals, opening, closing, largestExpense,
     savingsRate: totals.income > 0 ? totals.balance / totals.income : null,
     movementCount,
     expenseCount: expenses.length,

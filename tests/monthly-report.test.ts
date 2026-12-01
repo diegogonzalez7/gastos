@@ -24,6 +24,7 @@ test('el cierre usa solo su mes, reúne categorías antiguas y arrastra el saldo
   assert.equal(report.expenseCount, 3)
   assert.equal(report.spendingDays, 2)
   assert.deepEqual(report.previous, { month: '2026-10', expense: 20000 })
+  assert.equal(report.opening, 330000)
   assert.equal(report.closing, 419500)
 })
 
@@ -48,6 +49,7 @@ test('septiembre abre el historial visible y una comparación puede partir de ce
   const august = { ...expense, date: '2026-08-31' }
   const september = monthlyReport([august], 0, '2026-09', '2026-09')
   assert.equal(september.previous, null)
+  assert.equal(september.opening, -9000)
   assert.equal(september.closing, -9000)
   const october = monthlyReport(entries, 0, '2026-10', '2026-09')
   assert.deepEqual(october.previous, { month: '2026-09', expense: 0 })

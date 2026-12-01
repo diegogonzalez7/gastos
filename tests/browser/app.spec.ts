@@ -1160,11 +1160,16 @@ test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su his
   const heading = scene.locator('.story-scene-heading')
   const main = scene.locator('.story-scene-details')
   const footer = scene.locator('.story-scene-footer')
+  let illustrationPosition: number[] | undefined
 
   async function checkLayout(title: string, balance = false) {
     await expect(heading.getByRole('heading', { name: title, exact: true })).toBeVisible()
     await expect(heading.locator('.story-month')).toHaveText(/noviembre.*2026/i)
     await expect(heading.locator(balance ? '.story-wallet-image' : '.story-header-icon')).toBeVisible()
+    const position = await heading.locator('.story-header-illustration').evaluate(element =>
+      [element.offsetLeft, element.offsetTop, element.offsetWidth, element.offsetHeight])
+    illustrationPosition ??= position
+    expect(position).toEqual(illustrationPosition)
     await expect(main).toBeVisible()
     await expect(footer).toBeVisible()
     const layout = await scene.evaluate(element => {
@@ -1218,6 +1223,7 @@ test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su his
   await expect(main.locator('.fitted-amount-value')).toContainText('929,10')
   await expect(footer.getByText('Ingresos', { exact: true })).toBeVisible()
   await expect(footer.getByText('Gastos', { exact: true })).toBeVisible()
+  await expect(footer.getByText(/Gasto medio diario.*2,36/)).toBeVisible()
   await page.clock.fastForward(15_000)
   const activeFill = story.locator('[aria-current="step"] .story-progress-fill')
   const fraction = () => activeFill.evaluate(element => Number((element as HTMLElement).style.transform.slice(7, -1)))
@@ -1237,6 +1243,7 @@ test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su his
   const savingsDetail = main.getByText('Es la parte de tus ingresos que te quedó al cerrar el mes.')
   await expect(savingsRate).toBeVisible()
   await expect(savingsDetail).toBeVisible()
+  await expect(main.getByText(/Ahorro en euros.*929,10/)).toBeVisible()
   const savingsGap = await main.evaluate(element => {
     const rate = element.querySelector('.story-savings-rate')!.getBoundingClientRect()
     const detail = element.querySelector('.story-detail')!.getBoundingClientRect()
@@ -1266,11 +1273,14 @@ test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su his
   await checkLayout('Frente al mes anterior')
   await expect(main.locator('.fitted-amount-value')).toContainText('29,10')
   await expect(main.getByText(/29,1\s*% menos/)).toBeVisible()
-  await expect(footer.getByText(/En octubre de 2026 gastaste/)).toBeVisible()
+  const comparison = footer.getByRole('list', { name: 'Gastos mensuales comparados' })
+  await expect(comparison.getByRole('listitem').filter({ hasText: /octubre de 2026/i })).toContainText('100,00')
+  await expect(comparison.getByRole('listitem').filter({ hasText: /noviembre de 2026/i })).toContainText('70,90')
   await story.getByRole('button', { name: 'Saldo bancario al cierre', exact: true }).click()
   await checkLayout('Saldo bancario al cierre')
   await expect(main.locator('.fitted-amount-value')).toContainText('750,00')
   await expect(footer.getByText('3 movimientos registrados.')).toBeVisible()
+  await expect(footer.getByText('Variación del mes', { exact: true }).locator('..')).toContainText('+930,00')
   await page.clock.fastForward(31_000)
   await expect(story.getByRole('button', { name: 'Volver al inicio' })).toBeVisible()
   await story.getByRole('button', { name: 'Ver movimientos', exact: true }).click()
