@@ -87,6 +87,8 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 
 ## Cierre mensual en historias
 
+- El mes y el título se sitúan en la parte superior de cada historia. Los importes y detalles aprovechan la altura disponible con separación adaptable.
+
 - Resumen del mes cerrado con balance, porcentaje de ahorro sobre ingresos, categoría principal, gasto mayor, comparación y saldo al cierre. Se recalcula con los movimientos del dispositivo.
 - Acceso discreto en Resumen, con un punto para el cierre nuevo y navegación por deslizamiento, controles y teclado.
 - Aviso opcional el día 1 a las 09:00 mediante el atajo de Apple o una cita recurrente de calendario.

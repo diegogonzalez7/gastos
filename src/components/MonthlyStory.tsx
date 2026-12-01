@@ -205,10 +205,14 @@ export function MonthlyStory({ report, onClose, onHistory, onHome }: {
       onPointerCancel={() => { pointer.current = null }}>
       <article key={slide.tone} className={'story-scene story-' + slide.tone} data-direction={position.direction}>
         <div className="story-scene-content">
-          {slide.tone === 'balance' && <img className="story-wallet-image" src={import.meta.env.BASE_URL + 'cartera.webp'} alt="" />}
-          <p className="story-month">{monthLabel(report.month)}</p>
-          <h3>{slide.title}</h3>
-          {slide.content}
+          <header className="story-scene-heading">
+            <div>
+              <p className="story-month">{monthLabel(report.month)}</p>
+              <h3>{slide.title}</h3>
+            </div>
+            {slide.tone === 'balance' && <img className="story-wallet-image" src={import.meta.env.BASE_URL + 'cartera.webp'} alt="" />}
+          </header>
+          <div className="story-scene-details">{slide.content}</div>
         </div>
       </article>
     </div>

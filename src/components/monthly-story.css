@@ -87,7 +87,6 @@
   --story-direction: 1;
   isolation: isolate;
   display: grid;
-  align-items: center;
   min-height: clamp(335px, 49dvh, 475px);
   padding: clamp(20px, 6vw, 34px);
   position: relative;
@@ -115,15 +114,23 @@
 
 .story-scene-content {
   display: grid;
+  grid-template-rows: auto 1fr;
   min-width: 0;
-  gap: 12px;
+  gap: clamp(16px, 3dvh, 30px);
   animation: story-content-enter .38s cubic-bezier(.2, .75, .23, 1);
 }
+.story-scene-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.story-scene-heading h3 { margin-top: 6px; }
+.story-scene-details {
+  display: grid;
+  align-content: space-evenly;
+  min-width: 0;
+  gap: clamp(12px, 2.2dvh, 22px);
+}
 .story-wallet-image {
-  justify-self: end;
-  height: clamp(62px, 15dvh, 125px);
-  width: auto;
-  max-width: 56%;
+  flex: none;
+  width: min(29%, 105px);
+  height: auto;
   object-fit: contain;
   object-position: right center;
   filter: drop-shadow(0 10px 12px #0b171380);
