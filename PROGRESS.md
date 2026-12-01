@@ -87,7 +87,7 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 
 ## Cierre mensual en historias
 
-- El mes y el título se sitúan en la parte superior de cada historia. Los importes y detalles aprovechan la altura disponible con separación adaptable.
+- Cada historia sitúa el mes, el título y su ilustración o icono arriba, agrupa las cifras y explicaciones en el centro y lleva los totales o detalles secundarios al pie.
 
 - Resumen del mes cerrado con balance, porcentaje de ahorro sobre ingresos, categoría principal, gasto mayor, comparación y saldo al cierre. Se recalcula con los movimientos del dispositivo.
 - Acceso discreto en Resumen, con un punto para el cierre nuevo y navegación por deslizamiento, controles y teclado.

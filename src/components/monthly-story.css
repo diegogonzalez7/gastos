@@ -107,6 +107,7 @@
   box-shadow: 0 0 0 22px rgb(var(--story-color) / .07), 0 0 0 50px rgb(var(--story-color) / .05);
   pointer-events: none;
 }
+.story-savings { --story-color: 126 222 201; }
 .story-categories { --story-color: 248 190 115; }
 .story-expense { --story-color: 206 163 240; }
 .story-comparison { --story-color: 134 197 242; }
@@ -114,19 +115,23 @@
 
 .story-scene-content {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   min-width: 0;
-  gap: clamp(16px, 3dvh, 30px);
+  gap: clamp(12px, 2dvh, 18px);
   animation: story-content-enter .38s cubic-bezier(.2, .75, .23, 1);
 }
-.story-scene-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.story-scene-content:not(:has(.story-scene-footer)) { grid-template-rows: auto 1fr; }
+.story-scene-heading { align-self: start; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .story-scene-heading h3 { margin-top: 6px; }
 .story-scene-details {
+  align-self: center;
   display: grid;
-  align-content: space-evenly;
   min-width: 0;
-  gap: clamp(12px, 2.2dvh, 22px);
+  gap: 7px;
+  text-align: center;
 }
+.story-scene-details .story-detail { max-width: 33ch; justify-self: center; }
+.story-scene-footer { align-self: end; min-width: 0; }
 .story-wallet-image {
   flex: none;
   width: min(29%, 105px);
@@ -168,7 +173,7 @@
 .story-metrics span, .story-category { display: flex; align-items: center; gap: 7px; }
 .story-metrics span { color: #c8dbd0; font-size: 12px; }
 .story-metrics strong { overflow-wrap: anywhere; }
-.story-category { font-size: 19px; font-weight: 620; }
+.story-category { justify-content: center; font-size: 19px; font-weight: 620; }
 .story-category-share {
   flex: none;
   display: grid;
@@ -190,14 +195,15 @@
   transform-origin: left;
   animation: story-bar-enter .45s cubic-bezier(.2, .75, .23, 1);
 }
-.story-wallet-icon {
+.story-header-icon {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border: 1px solid rgb(var(--story-color) / .6);
-  border-radius: 15px;
-  background: rgb(var(--story-color) / .11);
+  width: clamp(48px, 13vw, 64px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(var(--story-color) / .32);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgb(var(--story-color) / .2), rgb(var(--story-color) / .06));
   color: rgb(var(--story-color));
 }
 .story-actions { display: flex; gap: 8px; margin-top: 14px; }
