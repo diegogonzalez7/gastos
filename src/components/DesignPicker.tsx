@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { onePieceDesigns, standardDesigns, type Design, type Theme } from '../appearance'
 import { Modal } from './ui'
 
@@ -28,10 +28,10 @@ export function DesignPicker({ selected, originalTheme, onChange, onClose, onBac
     <div className="design-grid design-grid-standard" role="group" aria-label="Diseños">
       {standardDesigns.map(design => option(design))}
     </div>
-    <section className="design-collection" aria-labelledby="one-piece-title">
-      <h3 id="one-piece-title">One Piece</h3>
+    <details className="design-collection">
+      <summary>One Piece<ChevronDown size={18} aria-hidden="true" /></summary>
       <p>Cuatro paisajes inspirados en la aventura de los Sombrero de Paja, entre islas, mares y cielos de la historia.</p>
       <div className="design-grid">{onePieceDesigns.map(design => option(design, true))}</div>
-    </section>
+    </details>
   </Modal>
 }

@@ -1606,7 +1606,8 @@ test('la colección One Piece mantiene el paisaje en todas las pantallas y sin c
   const appearance = await openAppearance(page)
   await appearance.getByRole('button', { name: 'Elegir diseño' }).click()
   const picker = page.getByRole('dialog', { name: 'Diseños de Mi Dinero' })
-  const collection = picker.getByRole('region', { name: 'One Piece' })
+  const collection = picker.locator('.design-collection')
+  const toggle = collection.locator('summary')
   const root = page.locator('html')
   const landscape = page.locator('.app-shell > .app-landscape')
   const viewport = page.viewportSize()!
@@ -1621,7 +1622,13 @@ test('la colección One Piece mantiene el paisaje en todas las pantallas y sin c
     await image.decode()
     return { width: image.naturalWidth, height: image.naturalHeight }
   })
+  await expect(toggle).toHaveText('One Piece')
+  await expect(collection.getByRole('button')).toHaveCount(0)
+  await toggle.click()
   await expect(collection.getByRole('button')).toHaveCount(4)
+  await toggle.click()
+  await expect(collection.getByRole('button')).toHaveCount(0)
+  await toggle.click()
 
   for (const [name, id] of [
     ['Raíces de Elbaph', 'elbaph'],

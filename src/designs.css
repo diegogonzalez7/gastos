@@ -377,8 +377,11 @@
   --landscape-position: 50% 43%;
 }
 
-.design-collection { margin-top: 22px; padding-top: 17px; border-top: 1px solid var(--line); }
-.design-collection h3 { margin: 0; font-size: 18px; }
+.design-collection { margin-top: 18px; border-top: 1px solid var(--line); }
+.design-collection summary { display: flex; align-items: center; justify-content: space-between; min-height: 46px; gap: 12px; font-size: 17px; font-weight: 650; cursor: pointer; }
+.design-collection summary::-webkit-details-marker { display: none; }
+.design-collection summary svg { color: var(--secondary); transition: transform .18s ease; }
+.design-collection[open] summary svg { transform: rotate(180deg); }
 .design-collection p { margin: 5px 0 13px; color: var(--secondary); font-size: 13px; line-height: 1.45; }
 .design-landscape-preview {
   min-height: 78px;
