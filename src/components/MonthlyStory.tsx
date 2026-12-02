@@ -221,7 +221,9 @@ export function MonthlyStory({ report, onClose, onHistory, onHome }: {
         if (Math.abs(dx) > 45 && Math.abs(dx) > dy) go(index + (dx < 0 ? 1 : -1))
         else if (Math.abs(dx) < 12 && dy < 12) {
           const { left, width } = event.currentTarget.getBoundingClientRect()
-          go(index + (event.clientX < left + width / 3 ? -1 : 1))
+          if (event.clientX < left + width / 3) go(index - 1)
+          else if (last) onHome()
+          else go(index + 1)
         }
       }}
       onPointerCancel={() => { pointer.current = null }}>

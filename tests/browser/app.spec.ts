@@ -1333,7 +1333,7 @@ test('recuperar una copia antigua conserva los recordatorios guardados', async (
   expect(backup.reminders).toEqual([reminder])
 })
 
-test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su historial', async ({ page }) => {
+test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su historial', async ({ page, isMobile }) => {
   await usePreviousCategoryList(page)
   await page.clock.setSystemTime(new Date('2026-11-30T23:58:00+01:00'))
   await page.reload()
@@ -1480,9 +1480,17 @@ test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su his
   await page.goto('./')
   await page.getByRole('button', { name: 'Cierre de noviembre de 2026', exact: true }).click()
   await expect(balanceHeading).toBeVisible()
-  await story.getByRole('button', { name: 'Saldo bancario al cierre', exact: true }).click()
-  await story.getByRole('button', { name: 'Volver al inicio' }).click()
+  const lastStep = story.getByRole('button', { name: 'Saldo bancario al cierre', exact: true })
+  await lastStep.click()
+  await stage.click({ position: { x: 12, y: 50 } })
+  await expect(story.getByRole('heading', { name: 'Frente al mes anterior' })).toBeVisible()
+  await lastStep.click()
+  const { width } = (await stage.boundingBox())!
+  const position = { x: width * .75, y: 50 }
+  if (isMobile) await stage.tap({ position })
+  else await stage.click({ position })
   await expect(story).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Resumen', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Elegir periodo' })).toHaveAttribute('title', 'Diciembre 2026')
 })
 
