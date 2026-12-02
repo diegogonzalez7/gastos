@@ -90,6 +90,7 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 
 - Cada historia sitúa el mes, el título y su ilustración o icono arriba, agrupa las cifras y explicaciones en el centro y lleva los totales o detalles secundarios al pie.
 - Tocar la zona de avance en la última historia vuelve al Resumen del mes actual.
+- La última historia se desvanece al salir hacia Resumen. En enero, el cierre anual muestra el año anterior y señala los periodos parciales.
 - Las ilustraciones comparten posición y tamaño. Las cifras ganan tamaño y las historias incorporan referencias como el gasto medio diario, el ahorro en euros y la variación del saldo bancario.
 
 - Resumen del mes cerrado con balance, porcentaje de ahorro sobre ingresos, categoría principal, gasto mayor, comparación y saldo al cierre. Se recalcula con los movimientos del dispositivo.

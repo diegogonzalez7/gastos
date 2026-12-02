@@ -1487,11 +1487,56 @@ test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su his
   await lastStep.click()
   const { width } = (await stage.boundingBox())!
   const position = { x: width * .75, y: 50 }
+  await story.evaluate(dialog => {
+    dialog.querySelector('.sheet')!.addEventListener('animationstart', event => {
+      if ((event as AnimationEvent).animationName === 'backdrop-out') document.documentElement.dataset.storyFade = 'started'
+    })
+  })
   if (isMobile) await stage.tap({ position })
   else await stage.click({ position })
   await expect(story).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Resumen', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Elegir periodo' })).toHaveAttribute('title', 'Diciembre 2026')
+  await expect(page.locator('html')).toHaveAttribute('data-story-fade', 'started')
+})
+
+test('el cierre anual del año anterior solo se puede abrir en enero', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-31T12:00:00+01:00'))
+  await page.reload()
+  await setHistoryStart(page, '2026', '09')
+  await add(page, 'Compra de septiembre', '30', '2026-09-10', 'food')
+  await add(page, 'Compra de diciembre', '50', '2026-12-05', 'food')
+  await add(page, 'Nómina de diciembre', '400', '2026-12-01', 'salary')
+  const link = page.getByRole('button', { name: 'Cierre anual de 2026', exact: true })
+  await expect(link).toHaveCount(0)
+
+  await page.clock.setFixedTime(new Date('2027-01-08T09:00:00+01:00'))
+  await page.reload()
+  await expect(link).toBeVisible()
+  await expect(page.getByRole('button', { name: /Cierre de diciembre de 2026/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Mes anterior', exact: true }).click()
+  await link.click()
+  const annual = page.getByRole('dialog', { name: 'Cierre anual' })
+  await expect(annual.getByRole('heading', { name: 'Balance del año' })).toBeVisible()
+  await expect(annual.getByText('Datos desde septiembre de 2026.')).toBeVisible()
+  await expect(annual.locator('.fitted-amount-value')).toContainText('320,00')
+  await annual.getByRole('button', { name: 'Porcentaje de ahorro', exact: true }).click()
+  await expect(annual.getByText(/^80\s*%$/)).toBeVisible()
+  await annual.getByRole('button', { name: 'El mes en que más gastaste', exact: true }).click()
+  await expect(annual.locator('.story-scene-details')).toContainText('Diciembre de 2026')
+  await expect(annual.locator('.fitted-amount-value')).toContainText('50,00')
+  await expect(annual.getByRole('button', { name: 'Frente al año anterior' })).toHaveCount(0)
+  await annual.getByRole('button', { name: 'Saldo bancario al cierre', exact: true }).click()
+  await annual.getByRole('button', { name: 'Volver al inicio', exact: true }).click()
+  await expect(annual).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Elegir periodo' })).toHaveAttribute('title', 'Enero 2027')
+
+  await link.click()
+  await page.clock.setFixedTime(new Date('2027-02-01T10:00:00+01:00'))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(annual).toHaveCount(0)
+  await expect(link).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Cierre de enero de 2027/ })).toBeVisible()
 })
 
 test('el aviso mensual genera una cita recurrente y enlaza al atajo existente', async ({ page }) => {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { monthlyReport } from '../src/monthlyReport.ts'
+import { annualReport, monthlyReport } from '../src/monthlyReport.ts'
 import { monthlyAlertCalendar, nextMonthlyAlert } from '../src/reminders.ts'
 import type { Entry } from '../src/ledger.ts'
 
@@ -15,6 +15,33 @@ const entries: Entry[] = [
   { ...expense, id: 'last', date: '2026-10-20', cents: 20000 },
   { ...expense, id: 'future', date: '2026-12-01', cents: 40000 },
 ]
+
+test('el cierre anual abarca el historial visible y conserva los saldos bancarios del periodo', () => {
+  const report = annualReport([
+    { ...expense, date: '2026-07-01' },
+    { ...expense, date: '2026-09-10', cents: 5000, refunds: [{ id: 'refund', date: '2026-10-01', cents: 1000, payment: 'bank' }] },
+    { ...expense, date: '2026-10-11', category: 'machine', cents: 90 },
+    { ...expense, date: '2026-12-01', kind: 'income', category: 'salary', cents: 20000 },
+    { ...expense, date: '2027-01-03' },
+  ], 100000, '2026', '2026-09')
+  assert.equal(report.days, 122)
+  assert.equal(report.totals.income, 20000)
+  assert.equal(report.totals.expense, 4090)
+  assert.equal(report.totals.balance, 15910)
+  assert.equal(report.movementCount, 4)
+  assert.equal(report.opening, 91000)
+  assert.equal(report.closing, 107000)
+  assert.deepEqual(report.rankedMonths, [{ month: '2026-09', expense: 4000 }, { month: '2026-10', expense: 90 }])
+  assert.equal(report.previous, null)
+})
+
+test('el cierre anual compara dos años cuando el historial cubre ambos completos', () => {
+  const yearlyEntries = [{ ...expense, date: '2023-07-12' }, { ...expense, date: '2024-02-29', cents: 3000 }]
+  const report = annualReport(yearlyEntries, 0, '2024', '2023-01')
+  assert.equal(report.days, 366)
+  assert.deepEqual(report.previous, { year: '2023', expense: 9000 })
+  assert.equal(annualReport(yearlyEntries, 0, '2024', '2023-02').previous, null)
+})
 
 test('el cierre usa solo su mes, reúne categorías antiguas y arrastra el saldo correcto', () => {
   const report = monthlyReport(entries, 350000, '2026-11', '2026-09')

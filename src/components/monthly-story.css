@@ -1,6 +1,8 @@
 .monthly-story-entry {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 0 8px;
   margin: -9px 0 9px;
 }
 .monthly-story-link.text-button {
@@ -41,6 +43,8 @@
   background: #12241f;
   padding: 16px 20px 20px;
 }
+.dialog.story-dialog[data-exiting] > .sheet { animation-name: backdrop-out; animation-duration: .28s; }
+.dialog.story-dialog[data-exiting]::backdrop { animation-duration: .28s; }
 .story-dialog .sheet-heading { margin-bottom: 0; }
 .story-dialog .sheet-heading h2 { font-size: 17px; letter-spacing: -.015em; }
 .story-dialog .sheet-close { color: #d3e5db; }
@@ -112,7 +116,7 @@
 .story-savings { --story-color: 126 222 201; }
 .story-categories { --story-color: 248 190 115; }
 .story-expense { --story-color: 206 163 240; }
-.story-comparison { --story-color: 134 197 242; }
+.story-comparison, .story-period-comparison { --story-color: 134 197 242; }
 .story-closing { --story-color: 143 229 171; }
 
 .story-scene-content {

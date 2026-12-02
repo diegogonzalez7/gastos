@@ -93,6 +93,8 @@ El calendario o Recordatorios de Apple se encargan de la notificación tras guar
 
 ## Cierre mensual
 
+En enero, **Resumen → Cierre anual** muestra las historias del año anterior si hay movimientos. Incluye balance, ahorro, categorías, meses con más gasto y saldo bancario. Si el historial empieza avanzado el año, se indica el primer mes incluido. En la última historia, toca la zona de avance para volver al Resumen con un desvanecimiento.
+
 Desde el día 1 puedes abrir el **Cierre del mes anterior** en **Resumen**. El enlace se refiere al mes anterior al que tienes seleccionado, dentro del historial visible y siempre que ya haya cerrado. Por ejemplo, noviembre enlaza a octubre, y octubre a septiembre.
 
 Cada historia avanza automáticamente a los **30 segundos**. Toca a la izquierda para retroceder, toca a la derecha para avanzar o desliza. Puedes usar las flechas, pausar la reproducción y abrir cualquier pantalla desde la barra superior. La última pantalla deja elegir entre **Volver al inicio** y **Ver movimientos**.

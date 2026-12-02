@@ -4,7 +4,7 @@ import {
   List, MonitorSmartphone, Moon, Palette, PieChart, Plus, Settings, SlidersHorizontal, Sun, X, type LucideIcon,
 } from 'lucide-react'
 import {
-  accountBalances, calendarDay, capitalize, categoryCatalog, dateLabel, defaultCategories, displayCategory, entriesThrough, latestFirst, monthly, shiftMonth, summarize, type CategoryId, type Entry, type Refund,
+  accountBalances, calendarDay, capitalize, categoryCatalog, dateLabel, defaultCategories, displayCategory, entriesThrough, latestFirst, monthLabel, monthly, shiftMonth, summarize, type CategoryId, type Entry, type Refund,
 } from './ledger'
 import { readLedger, saveDesign, saveEntry, saveFavorite, saveTheme, storageMessage, watchEntries } from './storage'
 import { Brand, Modal } from './components/ui'
@@ -21,8 +21,8 @@ import { readFavorites, type Favorite } from './favorites'
 import { Reminders } from './components/Reminders'
 import { TodayReminders } from './components/TodayReminders'
 import { MonthlyAlert } from './components/MonthlyAlert'
-import { MonthlyStory, MonthlyStoryLink } from './components/MonthlyStory'
-import { monthlyReport } from './monthlyReport'
+import { ReportStory, StoryLink } from './components/ReportStory'
+import { annualReport, monthlyReport } from './monthlyReport'
 import type { Reminder } from './reminders'
 import { DesignPicker } from './components/DesignPicker'
 import { MovementConfirmation } from './components/MovementConfirmation'
@@ -90,7 +90,7 @@ export default function App() {
   const catalog = useMemo(() => categoryCatalog(categoryConfig), [categoryConfig])
   const [favorites, setFavorites] = useState(readFavorites)
   const [utility, setUtility] = useState<(typeof settingsSections)[number]['id'] | 'more' | 'reminders' | 'designs' | 'favorites' | 'settings' | null>(null)
-  const [storyMonth, setStoryMonth] = useState<string | null>(null)
+  const [storyPeriod, setStoryPeriod] = useState<string | null>(null)
   const [seenReport, setSeenReport] = useState(savedSeenReport)
   const [toast, setToast] = useState<{ label: string, undo?: () => Promise<void> } | null>(null)
   const [confirmation, setConfirmation] = useState<{ entry: Entry, fromReminder: boolean } | null>(null)
@@ -191,9 +191,17 @@ export default function App() {
   const unreadReport = reportLinkMonth === lastClosedMonth && seenReport !== lastClosedMonth &&
     postedEntries.some(entry => entry.date.startsWith(lastClosedMonth) || entry.refunds?.some(refund => refund.date.startsWith(lastClosedMonth)))
   const firstHistoryDay = firstHistoryMonth + '-01'
-  const report = useMemo(() => storyMonth && storyMonth >= firstHistoryMonth && storyMonth < currentMonth
-    ? monthlyReport(postedEntries, openingCents, storyMonth, firstHistoryMonth) : null,
-  [postedEntries, openingCents, storyMonth, firstHistoryMonth, currentMonth])
+  const annual = useMemo(() => {
+    if (!currentMonth.endsWith('-01') || lastClosedMonth >= currentMonth || lastClosedMonth < firstHistoryMonth) return null
+    const closed = annualReport(postedEntries, openingCents, lastClosedMonth.slice(0, 4), firstHistoryMonth)
+    return closed.movementCount ? closed : null
+  }, [postedEntries, openingCents, currentMonth, lastClosedMonth, firstHistoryMonth])
+  const report = useMemo(() => {
+    if (!storyPeriod) return null
+    if (storyPeriod.length === 4) return annual?.year === storyPeriod ? annual : null
+    return storyPeriod >= firstHistoryMonth && storyPeriod < currentMonth
+      ? monthlyReport(postedEntries, openingCents, storyPeriod, firstHistoryMonth) : null
+  }, [annual, postedEntries, openingCents, storyPeriod, firstHistoryMonth, currentMonth])
   const dueReminders = useMemo(() => reminders.filter(reminder => !reminder.paid && calendarDay(new Date(reminder.at)) === today)
     .sort((a, b) => a.at - b.at), [reminders, today])
   const showTodayReminders = loadState === 'ready' && dismissedReminderDay !== today && dueReminders.length > 0 &&
@@ -283,7 +291,7 @@ export default function App() {
       setSeenReport(reportLinkMonth)
       try { localStorage.setItem(seenReportKey, reportLinkMonth) } catch { /* The story still opens. */ }
     }
-    setStoryMonth(reportLinkMonth)
+    setStoryPeriod(reportLinkMonth)
   }
   const navLinks = (mobile: boolean) => pageIds.map(key => {
     const Icon = pages[key].icon
@@ -322,7 +330,11 @@ export default function App() {
           ? <div className="storage-error" role="alert"><CircleAlert size={23} /><p>{loadError}</p><button className="secondary" onClick={reload}>Reintentar</button></div>
           : loadState === 'ready' && <div key={page} ref={pageContent} className="page-content">
             {page === 'resumen' ? <>
-              {reportLinkMonth && <div className="monthly-story-entry"><MonthlyStoryLink month={reportLinkMonth} unread={unreadReport} onClick={openMonthlyStory} /></div>}
+              {(annual || reportLinkMonth) && <div className="monthly-story-entry">
+                {annual && <StoryLink label={'Cierre anual de ' + annual.year} onClick={() => setStoryPeriod(annual.year)} />}
+                {reportLinkMonth && <StoryLink label={'Cierre de ' + monthLabel(reportLinkMonth).toLocaleLowerCase('es')}
+                  unread={unreadReport} onClick={openMonthlyStory} />}
+              </div>}
               <Dashboard account={account} openingCents={openingCents} onOpening={() => setEditingOpening(openingCents)} entries={entries} month={month} firstHistoryDay={firstHistoryDay} today={today}
                 totals={totals} onAdd={add} onEdit={edit} onEditRefund={openRefunds}
                 favorites={favorites} onUseFavorite={favorite => setEditor({ date: calendarDay(), favorite })}
@@ -347,9 +359,9 @@ export default function App() {
       setRefundDialog(null)
     }} onSaved={(message, undo) => { setRefundDialog(null); void reload(); notify(message, undo) }} />}
     {utility === 'favorites' && <FavoriteManager favorites={favorites} onEdit={editFavorite} onClose={() => setUtility(null)} />}
-    {report && <MonthlyStory key={report.month} report={report} onClose={() => setStoryMonth(null)}
-      onHistory={() => { setStoryMonth(null); setMonth(report.month); showHistory() }}
-      onHome={() => { setStoryMonth(null); setMonth(currentMonth); goTo('resumen') }} />}
+    {report && <ReportStory key={storyPeriod} report={report} onClose={() => setStoryPeriod(null)}
+      onHistory={'month' in report ? () => { setStoryPeriod(null); setMonth(report.month); showHistory() } : undefined}
+      onHome={() => { setStoryPeriod(null); setMonth(currentMonth); goTo('resumen') }} />}
     {utility === 'more' && <Modal title="Más opciones" onClose={closeUtility}>
       <button className="more-backup more-reminders" disabled={loadState !== 'ready'} onClick={() => setUtility('reminders')}><Bell size={20} />Recordatorios<ChevronRight size={17} /></button>
       <button className="more-backup" onClick={backToSettings}><Settings size={20} />Ajustes<ChevronRight size={17} /></button>
