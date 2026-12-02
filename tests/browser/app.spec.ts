@@ -1865,7 +1865,24 @@ test('al abrir la app aparecen los pagos pendientes del día hasta completarlos'
   const internet = notice.getByRole('region', { name: 'Internet', exact: true })
   const transport = notice.getByRole('region', { name: 'Abono de transporte', exact: true })
   await expect(internet).toContainText('29,50')
-  await notice.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect.poll(() => notice.evaluate(dialog => {
+    const sheet = dialog.querySelector('.sheet')!.getBoundingClientRect()
+    return Math.abs((sheet.top + sheet.bottom - innerHeight) / 2)
+  })).toBeLessThan(3)
+  expect(await notice.evaluate(dialog => getComputedStyle(dialog, '::backdrop').backgroundColor)).toBe('rgba(8, 12, 11, 0.65)')
+  await page.clock.fastForward(10_000)
+  await expect(notice).toBeVisible()
+  await notice.evaluate(dialog => {
+    dialog.querySelector('.sheet')!.addEventListener('animationstart', event => {
+      if ((event as AnimationEvent).animationName === 'backdrop-out') document.documentElement.dataset.reminderFade = 'started'
+    })
+  })
+  await notice.getByRole('heading', { name: 'Internet', exact: true }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-reminder-fade', 'started')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(notice).toBeVisible()
+  await notice.click({ position: { x: 4, y: 4 } })
   await expect(notice).toHaveCount(0)
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(notice).toBeVisible()

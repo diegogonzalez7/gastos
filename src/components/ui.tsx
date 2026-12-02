@@ -93,11 +93,11 @@ export async function finishDialog(dialog: HTMLDialogElement | null, finish: () 
 
 export function Modal({
   title, children, onClose, onBack, busy = false, className = '', onKeyDown, dialogRef,
-  closeChangesContent = false, backChangesContent = false,
+  closeChangesContent = false, backChangesContent = false, closeOnContentClick = false,
 }: {
   title: string, children: ReactNode, onClose: () => void, onBack?: () => void, busy?: boolean, className?: string,
   onKeyDown?: KeyboardEventHandler<HTMLDialogElement>, dialogRef?: RefObject<HTMLDialogElement | null>,
-  closeChangesContent?: boolean, backChangesContent?: boolean,
+  closeChangesContent?: boolean, backChangesContent?: boolean, closeOnContentClick?: boolean,
 }) {
   const fallbackRef = useRef<HTMLDialogElement>(null)
   const ref = dialogRef ?? fallbackRef
@@ -144,7 +144,11 @@ export function Modal({
   }
   return <dialog ref={ref} className={'dialog ' + className} aria-labelledby={titleId} onKeyDown={onKeyDown}
     onCancel={event => { event.preventDefault(); request(onClose, closeChangesContent) }}
-    onClick={event => { if (event.target === ref.current) request(onClose, closeChangesContent) }}>
+    onClick={event => {
+      const target = event.target
+      if (target === ref.current || (closeOnContentClick && target instanceof Element &&
+        !target.closest('button, a, input, select, textarea, label, summary'))) request(onClose, closeChangesContent)
+    }}>
     <div className="sheet">
       <div className="sheet-handle" aria-hidden="true" />
       <div className="sheet-heading">
