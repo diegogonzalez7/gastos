@@ -1037,6 +1037,58 @@ test('las categorías personalizadas se pueden renombrar, ocultar y llevar en un
   } finally { await second.close() }
 })
 
+test('mantener pulsada una categoría permite arrastrarla y conserva el orden en el selector', async ({ page, isMobile }) => {
+  const settings = await openSettings(page)
+  await settings.getByRole('button', { name: 'Categorías', exact: true }).click()
+  const manager = page.getByRole('dialog', { name: 'Categorías', exact: true })
+  const expenses = manager.locator('section').filter({ has: page.getByRole('heading', { name: 'Gastos', exact: true }) })
+  const source = expenses.getByRole('button', { name: 'Editar Alimentación · gastos' })
+  const target = expenses.getByRole('button', { name: 'Editar Transporte · gastos' })
+  await target.scrollIntoViewIfNeeded()
+  const from = (await source.boundingBox())!
+  const to = (await target.boundingBox())!
+  const x = Math.round(from.x + from.width / 2)
+  const startY = Math.round(from.y + from.height / 2)
+  const endY = Math.round(to.y + to.height / 2)
+  if (isMobile) {
+    const touch = await page.context().newCDPSession(page)
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] })
+    await page.clock.fastForward(380)
+    await expect(source).toHaveAttribute('data-dragged', 'true')
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: endY }] })
+    await expect(target).toHaveAttribute('data-drop-side', 'after')
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await touch.detach()
+  } else {
+    await page.mouse.move(x, startY)
+    await page.mouse.down()
+    await page.clock.fastForward(380)
+    await expect(source).toHaveAttribute('data-dragged', 'true')
+    await page.mouse.move(x, endY)
+    await expect(target).toHaveAttribute('data-drop-side', 'after')
+    await page.mouse.up()
+  }
+  await expect(expenses.getByRole('button').first()).toHaveText('Transporte')
+  await expect(expenses.getByRole('button').last()).toHaveText('Otro')
+  await source.focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  await expect(expenses.getByRole('button').nth(1)).toHaveText('Ropa')
+  await page.reload()
+  await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
+  const editor = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  const select = editor.getByRole('combobox')
+  expect((await select.locator('option').allTextContents()).slice(0, 3)).toEqual(['Transporte', 'Ropa', 'Alimentación'])
+  await expect(select).toHaveValue('food')
+  await editor.getByRole('button', { name: 'Cerrar', exact: true }).click()
+
+  await backups(page)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar copia', exact: true }).click(),
+  ])
+  const copy = JSON.parse(await readFile((await download.path())!, 'utf8'))
+  expect(copy.categoryConfig.order.slice(0, 3)).toEqual(['transport', 'clothes', 'food'])
+})
+
 test('Supermercado anterior se agrupa en Alimentación sin perder movimientos', async ({ page }) => {
   const ledger = {
     app: 'mi-dinero', version: 2, currency: 'EUR', openingCents: 0,

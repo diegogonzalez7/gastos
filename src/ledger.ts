@@ -52,7 +52,7 @@ const personalOnly = personalCategoryIds.filter(id => !baseCategoryIds.includes(
 const fallbackIds = ['otherExpense', 'otherIncome']
 export const maxCategoryName = 40
 export type CategoryChange = { id: CategoryId, name: string, hidden: boolean, kind?: 'expense' | 'income' }
-export type CategoryConfig = { legacy: boolean, changes: CategoryChange[] }
+export type CategoryConfig = { legacy: boolean, changes: CategoryChange[], order?: CategoryId[] }
 export const defaultCategories: CategoryConfig = { legacy: false, changes: [] }
 export const legacyCategories: CategoryConfig = { legacy: true, changes: [] }
 
@@ -63,7 +63,8 @@ export function categoryCatalog(config: CategoryConfig) {
     else values[id] = { ...values[id], name }
   }
   const starting = config.legacy ? [...personalCategoryIds, ...baseCategoryIds] : baseCategoryIds
-  const ids = [...new Set([...starting, ...config.changes.map(change => change.id)])]
+  const selectable = new Set([...starting, ...config.changes.map(change => change.id)])
+  const ids = [...new Set([...(config.order ?? []).filter(id => selectable.has(id)), ...selectable])]
     .filter(id => !fallbackIds.includes(id)).concat(fallbackIds)
   const hidden = new Set(config.changes.filter(change => change.hidden).map(change => change.id))
   return { categories: values, ids, visibleIds: ids.filter(id => !hidden.has(id)), hidden }
@@ -76,9 +77,11 @@ export function mergeCategoryConfigs(current: CategoryConfig, incoming: Category
     if (existing && existing.kind !== change.kind) throw new Error('La copia contiene una categoría con un tipo distinto al guardado.')
     changes.set(change.id, change)
   }
+  const order = incoming?.order ?? current.order
   return {
     legacy: current.legacy || !!incoming?.legacy || references.some(id => personalOnly.includes(id)),
     changes: [...changes.values()],
+    ...(order ? { order } : {}),
   }
 }
 
@@ -277,7 +280,14 @@ function readCategoryConfig(value: unknown): CategoryConfig {
     ids.add(id)
     return { id, name: name.trim(), hidden, ...(kind === 'expense' || kind === 'income' ? { kind } : {}) }
   })
-  return { legacy: value.legacy, changes }
+  const config: CategoryConfig = { legacy: value.legacy, changes }
+  if (value.order !== undefined) {
+    const selectable = new Set(categoryCatalog(config).ids.filter(id => !fallbackIds.includes(id)))
+    if (!Array.isArray(value.order) || !value.order.every(id => typeof id === 'string' && selectable.has(id)) ||
+      new Set(value.order).size !== value.order.length) throw new Error('El orden de las categorías de la copia no es válido.')
+    config.order = value.order
+  }
+  return config
 }
 
 function readReminders(value: unknown, catalog: Record<CategoryId, Category>): Reminder[] {

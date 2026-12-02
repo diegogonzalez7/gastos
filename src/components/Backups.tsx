@@ -67,7 +67,8 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
     const extras = {
       favorites: includeFavorites || (beforeRestoring && restoreFavorites) ? snapshot.favorites : undefined,
       settings: includeSettings || (beforeRestoring && restoreSettings) ? snapshot.settings : undefined,
-      categoryConfig: snapshot.categoryConfig.legacy || snapshot.categoryConfig.changes.length ? snapshot.categoryConfig : undefined,
+      categoryConfig: snapshot.categoryConfig.legacy || snapshot.categoryConfig.changes.length || snapshot.categoryConfig.order?.length
+        ? snapshot.categoryConfig : undefined,
     }
     return new File([JSON.stringify(makeBackup(snapshot, extras), null, 2)], prefix + calendarDay() + '.json', { type: backupType })
   }
@@ -212,7 +213,7 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
         <p className="entry-hint">Las opciones marcadas reemplazan las de este dispositivo.</p>
       </fieldset>}
       {(preview.current.entries.length > 0 || preview.current.openingCents !== 0 || !!preview.current.reminders?.length ||
-        !!preview.current.categoryConfig.changes.length || restoreFavorites || restoreSettings) &&
+        !!preview.current.categoryConfig.changes.length || !!preview.current.categoryConfig.order?.length || restoreFavorites || restoreSettings) &&
         <div className="backup-actions save-before-restore">
           {dropbox.refreshToken && <button className="secondary" disabled={busy} onClick={() => runCloud(() => uploadToDropbox(true))}>
             <CloudUpload size={16} />Guardar mi historial actual en Dropbox

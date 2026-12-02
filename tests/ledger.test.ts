@@ -177,3 +177,22 @@ test('las copias llevan las categorías personalizadas y validan sus referencias
   assert.ok(categoryCatalog(legacyCategories).visibleIds.includes('machine'))
   assert.ok(mergeCategoryConfigs(defaultCategories, undefined, ['machine']).legacy)
 })
+
+test('el orden de categorías viaja en las copias y Otro queda al final de su grupo', () => {
+  const config = { ...defaultCategories, order: ['transport', 'food', 'gift', 'salary'] }
+  const copy = makeBackup({ entries: [], openingCents: 0 }, { categoryConfig: config })
+  const restored = readBackup(JSON.stringify(copy)).categoryConfig
+  assert.deepEqual(restored, config)
+  const catalog = categoryCatalog(mergeCategoryConfigs(legacyCategories, restored, []))
+  const expenses = catalog.visibleIds.filter(id => catalog.categories[id].kind === 'expense')
+  const income = catalog.visibleIds.filter(id => catalog.categories[id].kind === 'income')
+  assert.deepEqual(expenses.slice(0, 2), ['transport', 'food'])
+  assert.ok(expenses.includes('machine'))
+  assert.equal(expenses.at(-1), 'otherExpense')
+  assert.deepEqual(income.slice(0, 2), ['gift', 'salary'])
+  assert.equal(income.at(-1), 'otherIncome')
+  assert.deepEqual(mergeCategoryConfigs(config, undefined, []).order, config.order)
+  for (const order of [['food', 'food'], ['otherExpense'], ['unknown']]) {
+    assert.throws(() => readBackup(JSON.stringify({ ...copy, categoryConfig: { ...config, order } })), /orden/)
+  }
+})

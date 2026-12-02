@@ -16,7 +16,11 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   onRefunds: (entry: Entry) => void,
 }) {
   const { categories, visibleIds } = useCategories()
-  const defaultCategory = (kind: Kind) => kind === 'withdrawal' ? 'withdrawal' : visibleIds.find(id => categories[id].kind === kind)!
+  const defaultCategory = (kind: Kind) => {
+    if (kind === 'withdrawal') return 'withdrawal'
+    const preferred = kind === 'expense' ? 'food' : 'salary'
+    return visibleIds.includes(preferred) ? preferred : visibleIds.find(id => categories[id].kind === kind)!
+  }
   const old = draft.original
   const reminder = draft.reminder
   const editingFavorite = draft.mode === 'favorite'

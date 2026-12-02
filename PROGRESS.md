@@ -174,3 +174,4 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 - [x] Las instalaciones nuevas empiezan con una lista general de gastos e ingresos. Las anteriores conservan sus categorías personales y pueden usar las nuevas. Comida se muestra como Comer fuera.
 - [x] Ajustes permite crear, renombrar y ocultar categorías. Los movimientos, recordatorios y favoritos conservan su categoría por identificador.
 - [x] Las copias locales y de Dropbox llevan el catálogo y son compatibles con las versiones anteriores.
+- [x] La lista de categorías se puede reordenar manteniendo pulsado y arrastrando, o con el teclado. El selector y las copias conservan el orden.

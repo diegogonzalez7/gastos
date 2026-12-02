@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, GripVertical, Plus } from 'lucide-react'
 import { useCategories } from '../categoryContext'
 import { maxCategoryName, newEntryId, searchText, type CategoryChange, type CategoryConfig } from '../ledger'
 import { saveCategories, storageMessage } from '../storage'
 import { CategoryBadge, Modal } from './ui'
+import { useCategoryReorder } from './useCategoryReorder'
 
 type CategoryKind = 'expense' | 'income'
 type CategoryDraft = { id?: string, kind: CategoryKind, name: string, hidden: boolean, original: CategoryConfig }
@@ -17,6 +18,31 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const { listRef, preview } = useCategoryReorder(!!draft, (id, target) => void reorder(id, target))
+
+  async function reorder(id: string, target: string, focusRow?: HTMLButtonElement) {
+    if (busy || id === target) return
+    const order = ids.filter(item => !fallback(item))
+    const from = order.indexOf(id)
+    const to = order.indexOf(target)
+    if (from < 0 || to < 0 || categories[id].kind !== categories[target].kind) return
+    order.splice(from, 1)
+    order.splice(to, 0, id)
+    const next = { ...config, order }
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await saveCategories(next, config)
+      onSaved(next)
+      setNotice('Orden guardado')
+      if (focusRow) requestAnimationFrame(() => focusRow.focus({ preventScroll: true }))
+    } catch (err) {
+      setError(storageMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function openDraft(kind: CategoryKind, id?: string) {
     setError('')
@@ -71,21 +97,37 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
       </label>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>Guardar categoría</button>
-    </form> : <div className="category-settings">
-      <button className="primary" type="button" onClick={() => openDraft('expense')}><Plus size={18} />Nueva categoría</button>
-      {notice && <p className="local-note" role="status">{notice}</p>}
-      {(['expense', 'income'] as const).map(kind => <section key={kind}>
-        <h3>{kind === 'expense' ? 'Gastos' : 'Ingresos'}</h3>
-        <div className="settings-navigation">
-          {ids.filter(id => categories[id].kind === kind).map(id => <button key={id} type="button"
-            aria-label={'Editar ' + categories[id].name + (kind === 'income' ? ' · ingresos' : ' · gastos')}
-            onClick={() => openDraft(kind, id)}>
-            <CategoryBadge category={id} />
-            <span><strong>{categories[id].name}</strong>{hidden.has(id) && <small>Oculta</small>}</span>
-            <ChevronRight size={16} />
-          </button>)}
-        </div>
-      </section>)}
+    </form> : <div className="category-settings" ref={listRef}>
+      <button className="primary" type="button" disabled={busy} onClick={() => openDraft('expense')}><Plus size={18} />Nueva categoría</button>
+      <p className="entry-hint">Mantén pulsada una categoría y arrástrala para ordenar.</p>
+      {notice && <p className={notice === 'Orden guardado' ? 'category-order-status' : 'local-note'} role="status">{notice}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {(['expense', 'income'] as const).map(kind => {
+        const group = ids.filter(id => categories[id].kind === kind)
+        const sortable = group.filter(id => !fallback(id))
+        return <section key={kind}>
+          <h3>{kind === 'expense' ? 'Gastos' : 'Ingresos'}</h3>
+          <div className="settings-navigation">
+            {group.map(id => <button key={id} type="button" disabled={busy}
+              aria-label={'Editar ' + categories[id].name + (kind === 'income' ? ' · ingresos' : ' · gastos')}
+              data-reorder-id={fallback(id) ? undefined : id}
+              data-dragged={preview?.id === id || undefined}
+              data-drop-side={preview?.target === id && preview.id !== id ? preview.side : undefined}
+              aria-keyshortcuts={fallback(id) ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
+              onKeyDown={event => {
+                if (fallback(id) || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+                event.preventDefault()
+                const target = sortable[sortable.indexOf(id) + (event.key === 'ArrowUp' ? -1 : 1)]
+                if (target) void reorder(id, target, event.currentTarget)
+              }}
+              onClick={() => openDraft(kind, id)}>
+              <CategoryBadge category={id} />
+              <span><strong>{categories[id].name}</strong>{hidden.has(id) && <small>Oculta</small>}</span>
+              {fallback(id) ? <ChevronRight size={16} /> : <GripVertical size={18} />}
+            </button>)}
+          </div>
+        </section>
+      })}
     </div>}
   </Modal>
 }
