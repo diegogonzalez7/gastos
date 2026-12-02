@@ -73,6 +73,8 @@ Puedes usar **Desconectar Dropbox en este dispositivo** al acabar, especialmente
 
 Abre **Más → Recordatorios** en el móvil o **Recordatorios** en la barra lateral del ordenador. Crea un pago, elige la fecha y la hora y guarda. Desde el recordatorio puedes editarlo, marcarlo como pagado o eliminarlo. Los recordatorios nuevos se incluyen en el JSON y las copias antiguas conservan los recordatorios del dispositivo.
 
+El día del pago, al abrir Mi Dinero aparece la tarjeta **Pagos pendientes de hoy**. Puedes registrar el gasto o marcar el pago como completado desde la tarjeta. Si la cierras, los pagos pendientes volverán a aparecer al regresar a la app ese día.
+
 Puedes guardar un importe previsto y una categoría en el recordatorio. Cuando pagues, abre el recordatorio pendiente y pulsa **Registrar gasto**. El formulario propone la fecha de hoy y toma el concepto del título. Revisa el importe, la categoría, la fecha y la forma de pago y pulsa **Guardar gasto**. Al guardar, el gasto entra en el historial y el recordatorio se marca como pagado.
 
 Para recibir el aviso con Mi Dinero cerrada, programa el aviso en el dispositivo desde el recordatorio guardado.

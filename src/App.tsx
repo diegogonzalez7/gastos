@@ -19,6 +19,7 @@ import { Editor, type EditorDraft } from './components/Editor'
 import { CategoryView, Dashboard, FavoriteManager, History } from './components/LedgerViews'
 import { readFavorites, type Favorite } from './favorites'
 import { Reminders } from './components/Reminders'
+import { TodayReminders } from './components/TodayReminders'
 import { MonthlyAlert } from './components/MonthlyAlert'
 import { MonthlyStory, MonthlyStoryLink } from './components/MonthlyStory'
 import { monthlyReport } from './monthlyReport'
@@ -80,9 +81,10 @@ export default function App() {
   const [editingOpening, setEditingOpening] = useState<number | null>(null)
   const [entries, setEntries] = useState<Entry[]>([])
   const [reminders, setReminders] = useState<Reminder[]>([])
+  const [dismissedReminderDay, setDismissedReminderDay] = useState<string | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadError, setLoadError] = useState('')
-  const [editor, setEditor] = useState<EditorDraft | null>(null)
+  const [editor, setEditor] = useState<(EditorDraft & { fromTodayReminders?: boolean }) | null>(null)
   const [refundDialog, setRefundDialog] = useState<{ entry: Entry, selected?: Refund } | null>(null)
   const [categoryConfig, setCategoryConfig] = useState(defaultCategories)
   const catalog = useMemo(() => categoryCatalog(categoryConfig), [categoryConfig])
@@ -137,10 +139,14 @@ export default function App() {
       timer = window.setTimeout(refreshDay, midnight.getTime() - now.getTime())
     }
     refreshDay()
-    document.addEventListener('visibilitychange', refreshDay)
+    function onVisibilityChange() {
+      refreshDay()
+      if (!document.hidden) setDismissedReminderDay(null)
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', refreshDay)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [firstHistoryMonth])
   useEffect(() => {
@@ -188,6 +194,10 @@ export default function App() {
   const report = useMemo(() => storyMonth && storyMonth >= firstHistoryMonth && storyMonth < currentMonth
     ? monthlyReport(postedEntries, openingCents, storyMonth, firstHistoryMonth) : null,
   [postedEntries, openingCents, storyMonth, firstHistoryMonth, currentMonth])
+  const dueReminders = useMemo(() => reminders.filter(reminder => !reminder.paid && calendarDay(new Date(reminder.at)) === today)
+    .sort((a, b) => a.at - b.at), [reminders, today])
+  const showTodayReminders = loadState === 'ready' && dismissedReminderDay !== today && dueReminders.length > 0 &&
+    !utility && !editor && editingOpening === null && !refundDialog && !report && !confirmation
   const wholeHistory = page === 'movimientos' && allMonths
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -229,12 +239,12 @@ export default function App() {
     setEditor({ date, category: id })
   }
   function edit(entry: Entry) { setEditor({ date: entry.date, original: entry }) }
-  function registerReminder(reminder: Reminder) {
+  function registerReminder(reminder: Reminder, fromTodayReminders = false) {
     setUtility(null)
-    setEditor({ date: calendarDay(), reminder, category: displayCategory(reminder.category ?? 'otherExpense') })
+    setEditor({ date: calendarDay(), reminder, category: displayCategory(reminder.category ?? 'otherExpense'), fromTodayReminders })
   }
   function closeEditor() {
-    if (editor?.reminder) setUtility('reminders')
+    if (editor?.reminder && !editor.fromTodayReminders) setUtility('reminders')
     setEditor(null)
   }
   function openRefunds(entry: Entry, selected?: Refund) {
@@ -258,6 +268,8 @@ export default function App() {
   }
   function movementSaved(entry: Entry) {
     if (editor?.original) { saved(entry.date, 'Cambios guardados'); return }
+    const paidReminder = editor?.reminder
+    if (paidReminder) setReminders(current => current.map(item => item.id === paidReminder.id ? { ...item, paid: true } : item))
     setEntries(current => latestFirst([...current.filter(item => item.id !== entry.id), entry]))
     setMonth(entry.date.slice(0, 7))
     setToast(null)
@@ -343,6 +355,12 @@ export default function App() {
       <button className="more-backup" onClick={backToSettings}><Settings size={20} />Ajustes<ChevronRight size={17} /></button>
     </Modal>}
     {utility === 'reminders' && <Reminders reminders={reminders} onClose={() => setUtility(null)} onChange={reload} onRegister={registerReminder} />}
+    {showTodayReminders && <TodayReminders reminders={dueReminders} onClose={() => setDismissedReminderDay(today)}
+      onRegister={reminder => registerReminder(reminder, true)} onPaid={paid => {
+        setReminders(current => current.map(item => item.id === paid.id ? paid : item))
+        if (dueReminders.length === 1) notify('Recordatorio marcado como pagado')
+        void reload()
+      }} />}
     {utility === 'settings' && <Modal title="Ajustes" onClose={closeUtility}>
       <div className="settings-navigation">
         {settingsSections.map(({ id, label, detail, icon: Icon }) => <button key={id} type="button" aria-label={label}

@@ -1792,6 +1792,60 @@ test('los movimientos futuros de una copia se conservan y aparecen al llegar su 
   await balance(page, '15,00€')
 })
 
+test('al abrir la app aparecen los pagos pendientes del día hasta completarlos', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-30T12:00:00+01:00'))
+  await page.reload()
+  const payments = [
+    { title: 'Internet', at: Date.parse('2026-12-31T16:00:00+01:00'), paid: false, cents: 2950 },
+    { title: 'Abono de transporte', at: Date.parse('2026-12-31T18:00:00+01:00'), paid: false, cents: 2000, category: 'transport' },
+    { title: 'Seguro pagado', at: Date.parse('2026-12-31T18:15:00+01:00'), paid: true },
+    { title: 'Vencido', at: Date.parse('2026-12-29T18:00:00+01:00'), paid: false },
+    { title: 'Próximo mes', at: Date.parse('2027-01-01T09:00:00+01:00'), paid: false },
+  ].map((payment, index) => ({ ...payment, id: '12345678-1234-4234-8234-00000000000' + index }))
+  await backups(page)
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'pagos.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      app: 'mi-dinero', currency: 'EUR', version: 3, openingCents: 0, transactions: [], reminders: payments,
+    })),
+  })
+  await page.getByRole('button', { name: 'Restaurar copia', exact: true }).click()
+  const notice = page.getByRole('dialog', { name: 'Pagos pendientes de hoy' })
+  await expect(page.getByText('Copia restaurada', { exact: true })).toBeVisible()
+  await expect(notice).toHaveCount(0)
+
+  await page.clock.setFixedTime(new Date('2026-12-31T07:00:00+01:00'))
+  await page.reload()
+  await expect(notice.getByRole('heading', { level: 3 })).toHaveText(['Internet', 'Abono de transporte'])
+  const internet = notice.getByRole('region', { name: 'Internet', exact: true })
+  const transport = notice.getByRole('region', { name: 'Abono de transporte', exact: true })
+  await expect(internet).toContainText('29,50')
+  await notice.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(notice).toHaveCount(0)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(notice).toBeVisible()
+
+  await internet.getByRole('button', { name: 'Marcar como pagado' }).click()
+  await expect(internet).toHaveCount(0)
+  await expect(transport).toBeVisible()
+  await balance(page, '0,00€')
+  await transport.getByRole('button', { name: 'Registrar gasto' }).click()
+  const editor = page.getByRole('dialog', { name: 'Registrar gasto' })
+  await editor.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(transport).toBeVisible()
+  await transport.getByRole('button', { name: 'Registrar gasto' }).click()
+  await expect(editor.getByLabel('Importe', { exact: true })).toHaveValue('20,00')
+  await expect(editor.getByLabel('Fecha', { exact: true })).toHaveValue('2026-12-31')
+  await editor.getByRole('button', { name: 'Guardar gasto' }).click()
+  await expect(movementConfirmation(page).getByRole('status')).toHaveText('Recordatorio marcado como pagado')
+  await dismissMovementConfirmation(page)
+  await expect(notice).toHaveCount(0)
+  await balance(page, '-20,00€')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Editar Abono de transporte' })).toBeVisible()
+  await expect(notice).toHaveCount(0)
+})
+
 test('registrar un gasto desde Recordatorios rellena los datos y confirma el pago una sola vez', async ({ page, context }) => {
   await usePreviousCategoryList(page)
   const dialog = await openReminders(page)

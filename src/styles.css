@@ -348,6 +348,13 @@ input::placeholder { color: var(--muted); opacity: .85; }
 .reminder-help summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .reminder-help p:last-child { margin-bottom: 0; }
 .reminder-edit-actions, .reminder-feedback { margin-top: 12px; }
+.today-reminder { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.today-reminder + .today-reminder { margin-top: 10px; }
+.today-reminder-summary { display: flex; align-items: center; gap: 10px; }
+.today-reminder-summary h3 { flex: 1; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.today-reminder-summary strong { flex: none; font-size: 15px; }
+.today-reminder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.today-reminder-actions button { flex: auto; font-size: 13px; }
 .dialog .theme-control button { min-height: 40px; }
 .settings-navigation { display: grid; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .settings-navigation button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 12px; text-align: start; }
