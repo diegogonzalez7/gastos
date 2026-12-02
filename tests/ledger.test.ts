@@ -196,3 +196,21 @@ test('el orden de categorías viaja en las copias y Otro queda al final de su gr
     assert.throws(() => readBackup(JSON.stringify({ ...copy, categoryConfig: { ...config, order } })), /orden/)
   }
 })
+
+test('una categoría eliminada conserva la definición necesaria para leer sus movimientos', () => {
+  const id = 'custom-33333333-3333-4333-8333-333333333333'
+  const config: CategoryConfig = { ...defaultCategories, changes: [
+    { id, name: 'Material', kind: 'expense', hidden: true, deleted: true },
+    { id: 'food', name: 'Alimentación', hidden: true, deleted: true },
+  ] }
+  const copy = makeBackup({ entries: [{ ...expense, category: id }], openingCents: 0 }, { categoryConfig: config })
+  const restored = readBackup(JSON.stringify(copy))
+  const merged = mergeCategoryConfigs({ ...legacyCategories, order: ['food', 'transport'] }, restored.categoryConfig, [id])
+  assert.deepEqual(merged.order, ['transport'])
+  const catalog = categoryCatalog(merged)
+  assert.equal(catalog.categories[id].name, 'Material')
+  assert.equal(restored.entries[0].category, id)
+  assert.ok(!catalog.ids.includes(id))
+  assert.ok(!catalog.ids.includes('food'))
+  assert.ok(catalog.visibleIds.includes('otherExpense'))
+})

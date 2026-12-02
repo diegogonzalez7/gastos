@@ -15,7 +15,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   onFavorite: (id: string, favorite: Favorite | null) => Promise<void>, onDeleted: (entry: Entry) => void,
   onRefunds: (entry: Entry) => void,
 }) {
-  const { categories, visibleIds } = useCategories()
+  const { categories, visibleIds, deleted } = useCategories()
   const defaultCategory = (kind: Kind) => {
     if (kind === 'withdrawal') return 'withdrawal'
     const preferred = kind === 'expense' ? 'food' : 'salary'
@@ -26,12 +26,15 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   const editingFavorite = draft.mode === 'favorite'
   const oldFavorite = editingFavorite ? draft.favorite : undefined
   const source = old ?? draft.copy ?? draft.favorite
-  const initialCategory = source ? displayCategory(source.category) : draft.category ?? defaultCategory('expense')
-  const initialKind = categories[initialCategory].kind
+  const requestedCategory = source ? displayCategory(source.category) : draft.category ?? defaultCategory('expense')
+  const initialKind = categories[requestedCategory].kind
+  const fallbackCategory = initialKind === 'income' ? 'otherIncome' : 'otherExpense'
+  const initialCategory = !old && !oldFavorite && deleted.has(requestedCategory)
+    ? fallbackCategory : requestedCategory
   const initialCents = source?.cents ?? reminder?.cents
   const initialAmount = initialCents === undefined ? '' : (initialCents / 100).toFixed(2).replace('.', ',')
   const initialConcept = source?.concept ?? reminder?.title ?? ''
-  const initialPayment = paymentSource({ category: initialCategory, payment: source?.payment })
+  const initialPayment = paymentSource({ category: requestedCategory, payment: source?.payment })
   const [kind, setKind] = useState<Kind>(initialKind)
   const [category, setCategory] = useState<CategoryId>(initialCategory)
   const [payment, setPayment] = useState<PaymentSource>(initialPayment)
@@ -78,6 +81,11 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
+    const savedCategory = (old ?? oldFavorite)?.category
+    if (deleted.has(category) && category !== displayCategory(savedCategory ?? '')) {
+      setError('Elige otra categoría. Esta categoría se ha eliminado.')
+      return
+    }
     const cents = parseAmount(amount)
     if (!cents) { setError('Introduce un importe entre 0,01 € y 999.999.999,99 €, con un máximo de dos decimales.'); return }
     if (cents < alreadyRefunded) { setError(`El gasto debe cubrir los ${money(alreadyRefunded)} ya reembolsados.`); return }

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronRight, GripVertical, Plus } from 'lucide-react'
+import { ChevronRight, GripVertical, Plus, Trash2 } from 'lucide-react'
 import { useCategories } from '../categoryContext'
 import { maxCategoryName, newEntryId, searchText, type CategoryChange, type CategoryConfig } from '../ledger'
 import { saveCategories, storageMessage } from '../storage'
@@ -15,6 +15,7 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
 }) {
   const { categories, ids, hidden } = useCategories()
   const [draft, setDraft] = useState<CategoryDraft | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -45,6 +46,7 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
   }
 
   function openDraft(kind: CategoryKind, id?: string) {
+    setConfirmDelete(false)
     setError('')
     setNotice('')
     setDraft({ id, kind, name: id ? categories[id].name : '', hidden: !!id && hidden.has(id), original: config })
@@ -64,16 +66,22 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
     }
     const id = draft.id ?? 'custom-' + newEntryId()
     const previous = draft.original.changes.find(change => change.id === id)
-    const change: CategoryChange = { id, name, hidden: draft.hidden, kind: draft.id ? previous?.kind : draft.kind }
-    const changes = previous ? draft.original.changes.map(item => item.id === id ? change : item) : [...draft.original.changes, change]
-    const next = { ...draft.original, changes }
+    await saveDraft(draft.original, { id, name, hidden: draft.hidden, kind: draft.id ? previous?.kind : draft.kind })
+  }
+
+  async function saveDraft(original: CategoryConfig, change: CategoryChange) {
+    const changes = original.changes.some(item => item.id === change.id)
+      ? original.changes.map(item => item.id === change.id ? change : item) : [...original.changes, change]
+    const next = { ...original, changes }
+    if (change.deleted && next.order) next.order = next.order.filter(id => id !== change.id)
     setBusy(true)
     setError('')
     try {
-      await saveCategories(next, draft.original)
+      await saveCategories(next, original)
       onSaved(next)
       setDraft(null)
-      setNotice('Categoría guardada')
+      setConfirmDelete(false)
+      setNotice(change.deleted ? 'Categoría eliminada' : 'Categoría guardada')
     } catch (err) {
       setError(storageMessage(err))
     } finally {
@@ -81,10 +89,29 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
     }
   }
 
-  const back = () => draft ? setDraft(null) : onBack()
-  return <Modal title={draft ? (draft.id ? 'Editar categoría' : 'Nueva categoría') : 'Categorías'}
+  function remove() {
+    if (busy || !draft?.id || fallback(draft.id)) return
+    const id = draft.id
+    const previous = draft.original.changes.find(change => change.id === id)
+    void saveDraft(draft.original, { id, name: categories[id].name, kind: previous?.kind, hidden: true, deleted: true })
+  }
+
+  function back() {
+    setError('')
+    if (confirmDelete) setConfirmDelete(false)
+    else if (draft) setDraft(null)
+    else onBack()
+  }
+  return <Modal title={confirmDelete ? 'Eliminar categoría' : draft ? (draft.id ? 'Editar categoría' : 'Nueva categoría') : 'Categorías'}
     onClose={onClose} onBack={back} busy={busy} backChangesContent={!!draft}>
-    {draft ? <form className="entry-form" onSubmit={save}>
+    {confirmDelete && draft?.id ? <div className="confirm-panel">
+      <p>Se eliminará <strong>{categories[draft.id].name}</strong> de la lista de categorías. Los movimientos ya registrados conservarán su categoría.</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="action-row">
+        <button className="secondary" disabled={busy} onClick={back}>Cancelar</button>
+        <button className="danger" disabled={busy} onClick={remove}>Sí, eliminar</button>
+      </div>
+    </div> : draft ? <form className="entry-form" onSubmit={save}>
       {!draft.id && <label className="field">Tipo<select value={draft.kind}
         onChange={event => setDraft({ ...draft, kind: event.target.value as CategoryKind })}>
         <option value="expense">Gasto</option><option value="income">Ingreso</option>
@@ -97,6 +124,8 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
       </label>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary" disabled={busy}>Guardar categoría</button>
+      {draft.id && !fallback(draft.id) && <button className="text-button delete-link" type="button" disabled={busy}
+        onClick={() => { setError(''); setConfirmDelete(true) }}><Trash2 size={16} />Eliminar categoría</button>}
     </form> : <div className="category-settings" ref={listRef}>
       <button className="primary" type="button" disabled={busy} onClick={() => openDraft('expense')}><Plus size={18} />Nueva categoría</button>
       <p className="entry-hint">Mantén pulsada una categoría y arrástrala para ordenar.</p>

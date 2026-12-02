@@ -1037,6 +1037,48 @@ test('las categorías personalizadas se pueden renombrar, ocultar y llevar en un
   } finally { await second.close() }
 })
 
+test('eliminar una categoría conserva sus movimientos y su nombre al restaurar la copia', async ({ page }) => {
+  await add(page, 'Autobús', '7,50', '2026-11-25', 'transport')
+  const settings = await openSettings(page)
+  await settings.getByRole('button', { name: 'Categorías', exact: true }).click()
+  const manager = page.getByRole('dialog', { name: 'Categorías', exact: true })
+  const transport = manager.getByRole('button', { name: 'Editar Transporte · gastos' })
+  await transport.click()
+  const edit = page.getByRole('dialog', { name: 'Editar categoría' })
+  await edit.getByRole('button', { name: 'Eliminar categoría' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Eliminar categoría' })
+  await confirmation.getByRole('button', { name: 'Cancelar' }).click()
+  await edit.getByRole('button', { name: 'Eliminar categoría' }).click()
+  await confirmation.getByRole('button', { name: 'Sí, eliminar' }).click()
+  await expect(manager.getByRole('status')).toHaveText('Categoría eliminada')
+  await expect(transport).toHaveCount(0)
+
+  await page.reload()
+  const entry = page.getByRole('button', { name: 'Editar Autobús' })
+  await expect(entry).toContainText('Transporte')
+  await expect(entry).toContainText('7,50')
+  await entry.click()
+  const old = page.getByRole('dialog', { name: 'Editar movimiento' })
+  const select = old.getByRole('combobox')
+  await expect(select).toHaveValue('transport')
+  await old.getByRole('button', { name: 'Guardar cambios' }).click()
+  await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
+  const fresh = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  await expect(fresh.locator('option[value="transport"]')).toHaveCount(0)
+  await fresh.getByRole('button', { name: 'Cerrar', exact: true }).click()
+
+  await backups(page)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar copia', exact: true }).click(),
+  ])
+  const copy = await readFile((await download.path())!)
+  await page.locator('input[type="file"]').setInputFiles({ name: 'categorias.json', mimeType: 'application/json', buffer: copy })
+  await page.getByRole('button', { name: 'Restaurar copia', exact: true }).click()
+  await expect(entry).toContainText('Transporte')
+  await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
+  await expect(fresh.locator('option[value="transport"]')).toHaveCount(0)
+})
+
 test('mantener pulsada una categoría permite arrastrarla y conserva el orden en el selector', async ({ page, isMobile }) => {
   const settings = await openSettings(page)
   await settings.getByRole('button', { name: 'Categorías', exact: true }).click()

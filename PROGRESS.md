@@ -176,3 +176,4 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 - [x] Las copias locales y de Dropbox llevan el catálogo y son compatibles con las versiones anteriores.
 - [x] La lista de categorías se puede reordenar manteniendo pulsado y arrastrando, o con el teclado. El selector y las copias conservan el orden.
 - [x] Durante el arrastre, la fila sigue el gesto, las demás se apartan y la fila se acomoda en su nueva posición al soltarla.
+- [x] Se pueden eliminar categorías del selector y de Ajustes conservando sus movimientos y sus nombres en el historial y las copias.

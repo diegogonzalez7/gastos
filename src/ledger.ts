@@ -51,7 +51,7 @@ const baseCategoryIds = [
 const personalOnly = personalCategoryIds.filter(id => !baseCategoryIds.includes(id))
 const fallbackIds = ['otherExpense', 'otherIncome']
 export const maxCategoryName = 40
-export type CategoryChange = { id: CategoryId, name: string, hidden: boolean, kind?: 'expense' | 'income' }
+export type CategoryChange = { id: CategoryId, name: string, hidden: boolean, kind?: 'expense' | 'income', deleted?: true }
 export type CategoryConfig = { legacy: boolean, changes: CategoryChange[], order?: CategoryId[] }
 export const defaultCategories: CategoryConfig = { legacy: false, changes: [] }
 export const legacyCategories: CategoryConfig = { legacy: true, changes: [] }
@@ -64,10 +64,12 @@ export function categoryCatalog(config: CategoryConfig) {
   }
   const starting = config.legacy ? [...personalCategoryIds, ...baseCategoryIds] : baseCategoryIds
   const selectable = new Set([...starting, ...config.changes.map(change => change.id)])
+  const deleted = new Set(config.changes.filter(change => change.deleted).map(change => change.id))
+  for (const id of deleted) selectable.delete(id)
   const ids = [...new Set([...(config.order ?? []).filter(id => selectable.has(id)), ...selectable])]
     .filter(id => !fallbackIds.includes(id)).concat(fallbackIds)
   const hidden = new Set(config.changes.filter(change => change.hidden).map(change => change.id))
-  return { categories: values, ids, visibleIds: ids.filter(id => !hidden.has(id)), hidden }
+  return { categories: values, ids, visibleIds: ids.filter(id => !hidden.has(id)), hidden, deleted }
 }
 
 export function mergeCategoryConfigs(current: CategoryConfig, incoming: CategoryConfig | undefined, references: CategoryId[]): CategoryConfig {
@@ -77,7 +79,7 @@ export function mergeCategoryConfigs(current: CategoryConfig, incoming: Category
     if (existing && existing.kind !== change.kind) throw new Error('La copia contiene una categoría con un tipo distinto al guardado.')
     changes.set(change.id, change)
   }
-  const order = incoming?.order ?? current.order
+  const order = (incoming?.order ?? current.order)?.filter(id => !changes.get(id)?.deleted)
   return {
     legacy: current.legacy || !!incoming?.legacy || references.some(id => personalOnly.includes(id)),
     changes: [...changes.values()],
@@ -269,16 +271,16 @@ function readCategoryConfig(value: unknown): CategoryConfig {
   const ids = new Set<CategoryId>()
   const changes: CategoryChange[] = value.changes.map((item: unknown) => {
     if (!record(item)) throw new Error('La copia contiene una categoría no válida.')
-    const { id, name, kind, hidden } = item
+    const { id, name, kind, hidden, deleted } = item
     const builtIn = typeof id === 'string' && [...baseCategoryIds, ...personalCategoryIds].includes(id)
     if (typeof id !== 'string' || ids.has(id) || typeof name !== 'string' || !name.trim() ||
-      name.trim().length > maxCategoryName || typeof hidden !== 'boolean' ||
-      (builtIn ? kind !== undefined || (fallbackIds.includes(id) && hidden) :
+      name.trim().length > maxCategoryName || typeof hidden !== 'boolean' || (deleted !== undefined && deleted !== true) ||
+      (builtIn ? kind !== undefined || (fallbackIds.includes(id) && (hidden || deleted)) :
         (!id.startsWith('custom-') || !validId(id.slice(7)) || (kind !== 'expense' && kind !== 'income')))) {
       throw new Error('La copia contiene una categoría no válida o duplicada.')
     }
     ids.add(id)
-    return { id, name: name.trim(), hidden, ...(kind === 'expense' || kind === 'income' ? { kind } : {}) }
+    return { id, name: name.trim(), hidden, ...(kind === 'expense' || kind === 'income' ? { kind } : {}), ...(deleted ? { deleted } : {}) }
   })
   const config: CategoryConfig = { legacy: value.legacy, changes }
   if (value.order !== undefined) {
