@@ -1050,13 +1050,19 @@ test('mantener pulsada una categoría permite arrastrarla y conserva el orden en
   const x = Math.round(from.x + from.width / 2)
   const startY = Math.round(from.y + from.height / 2)
   const endY = Math.round(to.y + to.height / 2)
+  const floating = manager.locator('.category-drag-overlay')
+  async function expectMoved() {
+    await expect(floating).toContainText('Alimentación')
+    await expect.poll(async () => Math.abs((await floating.boundingBox())!.y - (from.y + endY - startY))).toBeLessThan(3)
+    await expect.poll(async () => Math.abs((await target.boundingBox())!.y - from.y)).toBeLessThan(3)
+  }
   if (isMobile) {
     const touch = await page.context().newCDPSession(page)
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: startY }] })
     await page.clock.fastForward(380)
     await expect(source).toHaveAttribute('data-dragged', 'true')
     await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: endY }] })
-    await expect(target).toHaveAttribute('data-drop-side', 'after')
+    await expectMoved()
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await touch.detach()
   } else {
@@ -1065,10 +1071,11 @@ test('mantener pulsada una categoría permite arrastrarla y conserva el orden en
     await page.clock.fastForward(380)
     await expect(source).toHaveAttribute('data-dragged', 'true')
     await page.mouse.move(x, endY)
-    await expect(target).toHaveAttribute('data-drop-side', 'after')
+    await expectMoved()
     await page.mouse.up()
   }
   await expect(expenses.getByRole('button').first()).toHaveText('Transporte')
+  await expect(floating).toHaveCount(0)
   await expect(expenses.getByRole('button').last()).toHaveText('Otro')
   await source.focus()
   await page.keyboard.press('Alt+ArrowDown')

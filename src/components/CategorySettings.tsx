@@ -18,7 +18,7 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const { listRef, preview } = useCategoryReorder(!!draft, (id, target) => void reorder(id, target))
+  const listRef = useCategoryReorder(!!draft, reorder)
 
   async function reorder(id: string, target: string, focusRow?: HTMLButtonElement) {
     if (busy || id === target) return
@@ -111,8 +111,6 @@ export function CategorySettings({ config, onClose, onBack, onSaved }: {
             {group.map(id => <button key={id} type="button" disabled={busy}
               aria-label={'Editar ' + categories[id].name + (kind === 'income' ? ' · ingresos' : ' · gastos')}
               data-reorder-id={fallback(id) ? undefined : id}
-              data-dragged={preview?.id === id || undefined}
-              data-drop-side={preview?.target === id && preview.id !== id ? preview.side : undefined}
               aria-keyshortcuts={fallback(id) ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
               onKeyDown={event => {
                 if (fallback(id) || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
