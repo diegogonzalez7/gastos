@@ -4,13 +4,15 @@ import {
   List, MonitorSmartphone, Moon, Palette, PieChart, Plus, Settings, SlidersHorizontal, Sun, X, type LucideIcon,
 } from 'lucide-react'
 import {
-  accountBalances, calendarDay, capitalize, dateLabel, displayCategory, entriesThrough, latestFirst, monthly, shiftMonth, summarize, type CategoryId, type Entry, type Refund,
+  accountBalances, calendarDay, capitalize, categoryCatalog, dateLabel, defaultCategories, displayCategory, entriesThrough, latestFirst, monthly, shiftMonth, summarize, type CategoryId, type Entry, type Refund,
 } from './ledger'
 import { readLedger, saveDesign, saveEntry, saveFavorite, saveTheme, storageMessage, watchEntries } from './storage'
 import { Brand, Modal } from './components/ui'
 import { Backups } from './components/Backups'
 import { MonthControl } from './components/Calendar'
 import { HistorySettings } from './components/HistorySettings'
+import { CategorySettings } from './components/CategorySettings'
+import { CategoryContext } from './categoryContext'
 import { OpeningBalance } from './components/OpeningBalance'
 import { Refunds } from './components/Refunds'
 import { Editor, type EditorDraft } from './components/Editor'
@@ -35,6 +37,7 @@ const pageIds = Object.keys(pages) as Page[]
 const seenReportKey = 'mi-dinero:seen-monthly-story'
 const settingsSections = [
   { id: 'general', label: 'General', detail: 'Mes de inicio', icon: SlidersHorizontal },
+  { id: 'categories', label: 'Categorías', detail: 'Añadir, renombrar y ocultar', icon: PieChart },
   { id: 'appearance', label: 'Apariencia', detail: 'Tema y diseño', icon: Palette },
   { id: 'monthly-alert', label: 'Notificaciones', detail: 'Aviso del cierre mensual', icon: CalendarClock },
   { id: 'backup', label: 'Copias de seguridad', detail: 'Dropbox, exportar y restaurar', icon: Archive },
@@ -81,6 +84,8 @@ export default function App() {
   const [loadError, setLoadError] = useState('')
   const [editor, setEditor] = useState<EditorDraft | null>(null)
   const [refundDialog, setRefundDialog] = useState<{ entry: Entry, selected?: Refund } | null>(null)
+  const [categoryConfig, setCategoryConfig] = useState(defaultCategories)
+  const catalog = useMemo(() => categoryCatalog(categoryConfig), [categoryConfig])
   const [favorites, setFavorites] = useState(readFavorites)
   const [utility, setUtility] = useState<(typeof settingsSections)[number]['id'] | 'more' | 'reminders' | 'designs' | 'favorites' | 'settings' | null>(null)
   const [storyMonth, setStoryMonth] = useState<string | null>(null)
@@ -104,6 +109,7 @@ export default function App() {
         setTheme(ledger.settings.theme)
         setDesign(ledger.settings.design)
         setFavorites(ledger.favorites)
+        setCategoryConfig(ledger.categoryConfig)
         cacheAppearance(ledger.settings.theme, ledger.settings.design)
         setLoadState('ready')
       }
@@ -280,7 +286,7 @@ export default function App() {
     <Plus size={19} />{mobile ? <span>Nuevo</span> : <><span className="new-label-full">Nuevo movimiento</span><span className="new-label-compact">Nuevo</span></>}
   </button>
 
-  return <div className="app-shell" inert={loadState === 'loading'}>
+  return <CategoryContext.Provider value={catalog}><div className="app-shell" inert={loadState === 'loading'}>
     {hasLandscape(design) && <div className="app-landscape" aria-hidden="true" />}
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>Saltar al contenido</a>
     <aside className="sidebar">
@@ -340,7 +346,7 @@ export default function App() {
     {utility === 'settings' && <Modal title="Ajustes" onClose={closeUtility}>
       <div className="settings-navigation">
         {settingsSections.map(({ id, label, detail, icon: Icon }) => <button key={id} type="button" aria-label={label}
-          aria-describedby={`settings-${id}`} aria-haspopup="dialog" disabled={id === 'general' && loadState !== 'ready'}
+          aria-describedby={`settings-${id}`} aria-haspopup="dialog" disabled={(id === 'general' || id === 'categories') && loadState !== 'ready'}
           onClick={() => setUtility(id)}>
           <span className="utility-icon"><Icon size={19} /></span>
           <span><strong>{label}</strong><small id={`settings-${id}`}>{detail}</small></span>
@@ -349,6 +355,8 @@ export default function App() {
       </div>
       <p className="local-note settings-local-note"><Database size={17} />Tus datos se guardan en este dispositivo.</p>
     </Modal>}
+    {utility === 'categories' && <CategorySettings config={categoryConfig} onClose={closeUtility} onBack={backToSettings}
+      onSaved={next => { setCategoryConfig(next); void reload() }} />}
     {utility === 'appearance' && <Modal title="Apariencia" onClose={closeUtility} onBack={backToSettings}>
       {design === 'original' && <ThemeControl theme={theme} onChange={changeTheme} />}
       <button className="design-launch" aria-label="Elegir diseño" aria-haspopup="dialog" onClick={() => setUtility('designs')}>
@@ -366,7 +374,7 @@ export default function App() {
       notify('Mes de inicio guardado')
     }} />}
     {utility === 'backup' && <Backups ledger={loadState === 'ready' ? {
-      entries, openingCents, reminders, favorites, settings: { historyStart, theme, design },
+      entries, openingCents, reminders, favorites, categoryConfig, settings: { historyStart, theme, design },
     } : null} onClose={closeUtility} onBack={backToSettings}
       onRestored={() => { setUtility(null); void reload(); notify('Copia restaurada') }} />}
     {confirmation && <MovementConfirmation {...confirmation} entries={postedEntries} onDismiss={dismissConfirmation} />}
@@ -374,5 +382,5 @@ export default function App() {
       {toast.undo && <button className="toast-undo" onClick={() => { if (toast.undo) void undoDeletion(toast.undo) }}>Deshacer</button>}
       <button aria-label="Ocultar aviso" onClick={() => setToast(null)}><X size={14} /></button>
     </div>}
-  </div>
+  </div></CategoryContext.Provider>
 }

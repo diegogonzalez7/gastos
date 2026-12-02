@@ -1,6 +1,7 @@
+import { useCategories } from '../categoryContext'
 import { useCallback, useEffect, useId, useRef } from 'react'
 import { Check } from 'lucide-react'
-import { categories, dateLabel, displayCategory, money, monthly, paymentSource, summarize, type Entry } from '../ledger'
+import { dateLabel, displayCategory, money, monthly, paymentSource, summarize, type Entry } from '../ledger'
 import { FittedAmount } from './ui'
 import './movement-confirmation.css'
 
@@ -13,6 +14,7 @@ const labels = {
 export function MovementConfirmation({ entry, entries, fromReminder, onDismiss }: {
   entry: Entry, entries: Entry[], fromReminder: boolean, onDismiss: () => void,
 }) {
+  const { categories } = useCategories()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const exit = useRef<Animation[]>([])

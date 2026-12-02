@@ -1,6 +1,7 @@
+import { useCategories } from '../categoryContext'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Banknote, Copy, RotateCcw, Trash2 } from 'lucide-react'
-import { calendarDay, categories, categoryIds, displayCategory, MAX_CONCEPT, money, monthLabel, netExpense, newEntryId, parseAmount, paymentSource, refundedCents, validDay, type CategoryId, type Entry, type Kind, type PaymentSource } from '../ledger'
+import { calendarDay, displayCategory, MAX_CONCEPT, money, monthLabel, netExpense, newEntryId, parseAmount, paymentSource, refundedCents, validDay, type CategoryId, type Entry, type Kind, type PaymentSource } from '../ledger'
 import { favoriteName, type Favorite } from '../favorites'
 import type { Reminder } from '../reminders'
 import { changeEntry, saveEntry, saveReminderPayment, storageMessage } from '../storage'
@@ -14,12 +15,14 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   onFavorite: (id: string, favorite: Favorite | null) => Promise<void>, onDeleted: (entry: Entry) => void,
   onRefunds: (entry: Entry) => void,
 }) {
+  const { categories, visibleIds } = useCategories()
+  const defaultCategory = (kind: Kind) => kind === 'withdrawal' ? 'withdrawal' : visibleIds.find(id => categories[id].kind === kind)!
   const old = draft.original
   const reminder = draft.reminder
   const editingFavorite = draft.mode === 'favorite'
   const oldFavorite = editingFavorite ? draft.favorite : undefined
   const source = old ?? draft.copy ?? draft.favorite
-  const initialCategory = source ? displayCategory(source.category) : draft.category ?? 'food'
+  const initialCategory = source ? displayCategory(source.category) : draft.category ?? defaultCategory('expense')
   const initialKind = categories[initialCategory].kind
   const initialCents = source?.cents ?? reminder?.cents
   const initialAmount = initialCents === undefined ? '' : (initialCents / 100).toFixed(2).replace('.', ',')
@@ -64,7 +67,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   function selectKind(next: Kind) {
     if (next === kind) return
     setKind(next)
-    setCategory(next === 'income' ? 'salary' : next === 'withdrawal' ? 'withdrawal' : 'food')
+    setCategory(defaultCategory(next))
     setError('')
   }
 
@@ -122,7 +125,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
         <button className="danger" onClick={() => leave(discard)}>Descartar cambios</button>
       </div>
     </div> : confirmDelete && (old || oldFavorite) ? <div className="confirm-panel">
-      {oldFavorite ? <p>Se quitará <strong>{favoriteName(oldFavorite)}</strong> de Registro rápido.</p>
+      {oldFavorite ? <p>Se quitará <strong>{favoriteName(oldFavorite, categories)}</strong> de Registro rápido.</p>
         : old && <p>Se eliminará <strong>{old.concept || categories[old.category].name}</strong> (<span className="money">{money(old.cents)}</span>) de tu historial.</p>}
       {alreadyRefunded > 0 && <p>También se eliminarán los reembolsos vinculados a este gasto.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -149,7 +152,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
       <label className="field">Concepto (opcional)<input name="concept" type="text" inputMode="text" placeholder={kind === 'expense' ? 'Ej. Compra de la semana' : kind === 'withdrawal' ? 'Ej. Cajero' : 'Ej. Nómina de este mes'}
         maxLength={MAX_CONCEPT} value={concept} onChange={e => setConcept(e.target.value)} /></label>
       {kind !== 'withdrawal' && <label className="field">Categoría<select value={category} onChange={e => setCategory(e.target.value as CategoryId)}>
-        {(categoryIds.includes(category) ? categoryIds : [category, ...categoryIds]).filter(id => categories[id].kind === kind).map(id => <option key={id} value={id}>{categories[id].name}</option>)}</select></label>}
+        {(visibleIds.includes(category) ? visibleIds : [category, ...visibleIds]).filter(id => categories[id].kind === kind).map(id => <option key={id} value={id}>{categories[id].name}</option>)}</select></label>}
       {kind !== 'withdrawal' && <div className="field">
         <span id={paymentLabelId}>{kind === 'income' ? 'Recibido en' : 'Pagado desde'}</span>
         <div className="kind-switch payment-switch" role="group" aria-labelledby={paymentLabelId}

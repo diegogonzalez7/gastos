@@ -523,3 +523,11 @@ input::placeholder { color: var(--muted); opacity: .85; }
   .account-strip > * + * { border: 0; border-top: 1px solid var(--line-light); }
   .account-strip strong { font-size: 15px; }
 }
+
+.category-settings { display: grid; gap: 16px; }
+.category-settings h3 { margin-bottom: 7px; font-size: 15px; }
+.category-settings .settings-navigation button { width: 100%; }
+.category-settings strong { overflow-wrap: anywhere; }
+.category-visibility { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; cursor: pointer; }
+.category-visibility input { margin-top: 3px; accent-color: var(--accent); }
+.category-visibility small { display: block; color: var(--secondary); }

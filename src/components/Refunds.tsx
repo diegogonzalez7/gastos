@@ -1,6 +1,7 @@
+import { useCategories } from '../categoryContext'
 import { useId, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { calendarDay, categories, dateLabel, displayCategory, money, monthLabel, netExpense, newEntryId, parseAmount, refundedCents, validDay, type Entry, type PaymentSource, type Refund } from '../ledger'
+import { calendarDay, dateLabel, displayCategory, money, monthLabel, netExpense, newEntryId, parseAmount, refundedCents, validDay, type Entry, type PaymentSource, type Refund } from '../ledger'
 import { changeEntry, storageMessage } from '../storage'
 import { AmountInput, Modal } from './ui'
 
@@ -8,6 +9,7 @@ export function Refunds({ entry, selected, firstHistoryDay, today, onClose, onSa
   firstHistoryDay: string, today: string,
   entry: Entry, selected?: Refund, onClose: () => void, onSaved: (message: string, undo?: () => Promise<void>) => void,
 }) {
+  const { categories } = useCategories()
   const refunds = entry.refunds ?? []
   const [editing, setEditing] = useState(!!selected || !refunds.length)
   const [original, setOriginal] = useState(selected)

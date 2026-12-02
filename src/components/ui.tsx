@@ -1,9 +1,10 @@
+import { useCategories } from '../categoryContext'
 import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties, type KeyboardEventHandler, type ReactNode, type RefObject } from 'react'
 import {
   Coffee, Music, PawPrint, Scissors, Shirt, Utensils, BookOpen, BriefcaseBusiness, Gift, HeartPulse, House, Landmark, Laptop, Layers3,
   ChevronLeft, Plane, ReceiptText, ShoppingBag, ShoppingBasket, Ticket, TrainFront, X, type LucideIcon,
 } from 'lucide-react'
-import { categories, money, type CategoryId } from '../ledger'
+import { money, type CategoryId } from '../ledger'
 
 const icons: Record<CategoryId, LucideIcon> = {
   food: ShoppingBasket, transport: TrainFront, leisure: Ticket, home: House,
@@ -11,11 +12,12 @@ const icons: Record<CategoryId, LucideIcon> = {
   otherExpense: Layers3, salary: BriefcaseBusiness, freelance: Laptop, withdrawal: Landmark,
   supermarket: ShoppingBasket, meal: Utensils, machine: Coffee, clothes: Shirt, hair: Scissors, vet: PawPrint,
   spotify: Music, giftExpense: Gift, bet: Ticket, quiniela: Ticket, betIncome: Ticket, quinielaIncome: Ticket,
-  gift: Gift, otherIncome: Landmark,
+  pets: PawPrint, subscriptions: ReceiptText, gift: Gift, otherIncome: Landmark,
 }
 
 export function CategoryBadge({ category }: { category: CategoryId }) {
-  const Icon = icons[category]
+  const { categories } = useCategories()
+  const Icon = icons[category] ?? Layers3
   return <span className="category-badge"
     style={{ '--category-color': categories[category].color } as CSSProperties}>
     <Icon size={21} strokeWidth={1.8} aria-hidden="true" />

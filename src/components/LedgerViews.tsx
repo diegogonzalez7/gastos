@@ -3,13 +3,15 @@ import {
   ArrowDownLeft, ArrowRight, ArrowUpRight, ChartPie, ChevronRight, ListFilter, Plus, Search, Star, Wallet, X,
 } from 'lucide-react'
 import {
-  capitalize, categories, categoryIds, dateLabel, displayCategory, money, paymentSource, percent, searchText,
+  capitalize, dateLabel, displayCategory, money, paymentSource, percent, searchText,
   type CategoryId, type Entry, type Kind, type PaymentSource, type Refund, type Summary,
 } from '../ledger'
+import { useCategories } from '../categoryContext'
 import { favoriteName, type Favorite } from '../favorites'
 import { CategoryBadge, EmptyState, FittedAmount, Modal } from './ui'
 
 export function EntryRow({ entry, onEdit, showDate = false }: { entry: Entry, onEdit: (entry: Entry) => void, showDate?: boolean }) {
+  const { categories } = useCategories()
   const incoming = entry.kind === 'income'
   const category = displayCategory(entry.category)
   const categoryName = categories[category].name
@@ -50,6 +52,7 @@ function movementRows(entries: Entry[], month: string | null, firstHistoryDay: s
 function MovementRow({ movement: { entry, refund }, onEdit, onEditRefund, showDate }: {
   movement: Movement, onEdit: (entry: Entry) => void, onEditRefund: (entry: Entry, refund: Refund) => void, showDate?: boolean,
 }) {
+  const { categories } = useCategories()
   if (!refund) return <EntryRow entry={entry} onEdit={onEdit} showDate={showDate} />
   const category = displayCategory(entry.category)
   const title = 'Reembolso · ' + (entry.concept || categories[category].name)
@@ -79,6 +82,7 @@ function Balance({ totals }: { totals: Summary }) {
 }
 
 function QuickFavorites({ favorites, onUseFavorite, onManageFavorites }: Pick<DashboardProps, 'favorites' | 'onUseFavorite' | 'onManageFavorites'>) {
+  const { categories } = useCategories()
   return <section className="quick-section" aria-labelledby="quick-title">
     <div className="quick-heading">
       <h2 id="quick-title">Registro rápido</h2>
@@ -86,9 +90,9 @@ function QuickFavorites({ favorites, onUseFavorite, onManageFavorites }: Pick<Da
     </div>
     {!!favorites.length && <div className="quick-list" role="group" aria-label="Movimientos favoritos">
       {favorites.map(favorite => <button key={favorite.id} className="quick-button favorite-button"
-        aria-label={'Registrar ' + favoriteName(favorite) + ' · ' + money(favorite.cents)} onClick={() => onUseFavorite(favorite)}>
+        aria-label={'Registrar ' + favoriteName(favorite, categories) + ' · ' + money(favorite.cents)} onClick={() => onUseFavorite(favorite)}>
         <CategoryBadge category={favorite.category} /><span className="favorite-info">
-          <strong>{favoriteName(favorite)}</strong><small className="money">{money(favorite.cents)}</small>
+          <strong>{favoriteName(favorite, categories)}</strong><small className="money">{money(favorite.cents)}</small>
         </span><Plus size={15} aria-hidden="true" />
       </button>)}
     </div>}
@@ -98,12 +102,13 @@ function QuickFavorites({ favorites, onUseFavorite, onManageFavorites }: Pick<Da
 export function FavoriteManager({ favorites, onEdit, onClose }: {
   favorites: Favorite[], onEdit: (favorite?: Favorite) => void, onClose: () => void,
 }) {
+  const { categories } = useCategories()
   return <Modal title="Tus favoritos" onClose={onClose}>
     <ul className="favorite-manager">
       {favorites.map(favorite => <li key={favorite.id}><button className="secondary" onClick={() => onEdit(favorite)}
-        aria-label={'Editar favorito ' + favoriteName(favorite) + ' · ' + money(favorite.cents)}>
+        aria-label={'Editar favorito ' + favoriteName(favorite, categories) + ' · ' + money(favorite.cents)}>
         <CategoryBadge category={favorite.category} /><span className="favorite-info">
-          <strong>{favoriteName(favorite)}</strong><small>{categories[favorite.category].name} · <span className="money">{money(favorite.cents)}</span></small>
+          <strong>{favoriteName(favorite, categories)}</strong><small>{categories[favorite.category].name} · <span className="money">{money(favorite.cents)}</span></small>
         </span><ChevronRight size={16} />
       </button></li>)}
     </ul>
@@ -112,6 +117,7 @@ export function FavoriteManager({ favorites, onEdit, onClose }: {
 }
 
 function SpendingRing({ totals }: { totals: Summary }) {
+  const { categories } = useCategories()
   let start = 0
   const stops = totals.breakdown.map(({ category, share }) => {
     const from = start
@@ -144,6 +150,7 @@ interface DashboardProps {
 }
 
 export function Dashboard({ account, openingCents, onOpening, totals, entries, month, firstHistoryDay, today, onAdd, onEdit, onEditRefund, onHistory, onCategories, favorites, onUseFavorite, onManageFavorites }: DashboardProps) {
+  const { categories } = useCategories()
   const recent = movementRows(entries, month, firstHistoryDay, today).slice(0, 5)
   return <div className="view-stack">
     <Balance totals={totals} />
@@ -183,6 +190,7 @@ export function History({ entries, month, firstHistoryDay, today, category, onCl
   entries: Entry[], month: string | null, firstHistoryDay: string, today: string, category: CategoryId | null, onClearCategory: () => void,
   onEdit: (entry: Entry) => void, onEditRefund: (entry: Entry, refund: Refund) => void, onAdd: () => void,
 }) {
+  const { categories } = useCategories()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<Kind | 'all'>('all')
   const [payment, setPayment] = useState<PaymentSource | 'all'>('all')
@@ -244,6 +252,7 @@ export function History({ entries, month, firstHistoryDay, today, category, onCl
 export function CategoryView({ totals, onHistory, onAdd }: {
   totals: Summary, onHistory: (category: CategoryId) => void, onAdd: (category?: CategoryId) => void,
 }) {
+  const { categories, visibleIds } = useCategories()
   const ranked = totals.breakdown
   return <div className="category-layout">
     <section className="panel category-overview">
@@ -260,7 +269,7 @@ export function CategoryView({ totals, onHistory, onAdd }: {
           <span className="bar-track"><i style={{ width: (share * 100) + '%', backgroundColor: categories[category].color }} /></span>
         </span><small>{percent(share)}</small><ChevronRight size={15} />
       </button>) : <div className="available-categories">
-        {categoryIds.filter(id => categories[id].kind === 'expense').map(id => <button key={id} onClick={() => onAdd(id)}
+        {visibleIds.filter(id => categories[id].kind === 'expense').map(id => <button key={id} onClick={() => onAdd(id)}
           aria-label={'Registrar en ' + categories[id].name}><CategoryBadge category={id} /><span>{categories[id].name}</span><Plus size={15} /></button>)}
       </div>}
     </section>

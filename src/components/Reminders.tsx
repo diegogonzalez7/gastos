@@ -1,7 +1,8 @@
+import { useCategories } from '../categoryContext'
 import { useState, type FormEvent } from 'react'
 import { Bell, CalendarPlus, ChevronRight, Download, Plus, ReceiptText, Share2, Trash2 } from 'lucide-react'
 import { downloadFile } from '../files'
-import { categories, categoryIds, displayCategory, newEntryId, parseAmount, type CategoryId } from '../ledger'
+import { displayCategory, newEntryId, parseAmount, type CategoryId } from '../ledger'
 import {
   parseReminderTime, reminderCalendar, reminderDate, reminderInput, reminderShortcut,
   reminderTitleLimit, type Reminder,
@@ -9,7 +10,6 @@ import {
 import { changeReminder, saveReminder, storageMessage } from '../storage'
 import { AmountInput, Modal } from './ui'
 
-const expenseCategories = categoryIds.filter(id => categories[id].kind === 'expense')
 const expectedAmount = (cents?: number) => cents === undefined ? '' : (cents / 100).toFixed(2).replace('.', ',')
 
 function nextMorning() {
@@ -26,6 +26,8 @@ function calendarFile(reminder: Reminder) {
 export function Reminders({ reminders, onClose, onChange, onRegister }: {
   reminders: Reminder[], onClose: () => void, onChange: () => void, onRegister: (reminder: Reminder) => void,
 }) {
+  const { categories, visibleIds } = useCategories()
+  const expenseCategories = visibleIds.filter(id => categories[id].kind === 'expense')
   const [form, setForm] = useState<{
     original?: Reminder, title: string, dateTime: string, amount: string, category: CategoryId | '',
   } | null>(null)

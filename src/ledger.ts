@@ -5,7 +5,9 @@ export type Kind = 'expense' | 'income' | 'withdrawal'
 export type PaymentSource = 'cash' | 'bank'
 export interface Refund { id: string, cents: number, date: string, payment: PaymentSource }
 
-export const categories = {
+export type Category = { name: string, kind: Kind, color: string }
+export type CategoryId = string
+export const categories: Record<CategoryId, Category> = {
   food: { name: 'Alimentación', kind: 'expense', color: '#f0a451' },
   transport: { name: 'Transporte', kind: 'expense', color: '#689ccf' },
   leisure: { name: 'Ocio', kind: 'expense', color: '#a18bd0' },
@@ -16,7 +18,7 @@ export const categories = {
   education: { name: 'Educación', kind: 'expense', color: '#99aa63' },
   otherExpense: { name: 'Otro', kind: 'expense', color: '#8998a2' },
   supermarket: { name: 'Supermercado', kind: 'expense', color: '#85a458' },
-  meal: { name: 'Comida', kind: 'expense', color: '#ca7750' },
+  meal: { name: 'Comer fuera', kind: 'expense', color: '#ca7750' },
   machine: { name: 'Máquina Trabajo', kind: 'expense', color: '#ba8759' },
   clothes: { name: 'Ropa', kind: 'expense', color: '#c285ac' },
   hair: { name: 'Peluquería', kind: 'expense', color: '#bb91bf' },
@@ -29,17 +31,56 @@ export const categories = {
   quinielaIncome: { name: 'Quiniela', kind: 'income', color: '#b1965e' },
   salary: { name: 'Nómina', kind: 'income', color: '#55a889' },
   freelance: { name: 'Trabajo independiente', kind: 'income', color: '#639bb5' },
-  gift: { name: 'Regalo', kind: 'income', color: '#b78cc5' },
+  gift: { name: 'Regalos', kind: 'income', color: '#b78cc5' },
   otherIncome: { name: 'Otro', kind: 'income', color: '#879f93' },
+  pets: { name: 'Mascotas', kind: 'expense', color: '#7a9fb3' },
+  subscriptions: { name: 'Suscripciones', kind: 'expense', color: '#56a969' },
   withdrawal: { name: 'Retirada de efectivo', kind: 'withdrawal', color: '#7a9fb3' },
 } as const
 
-export type CategoryId = keyof typeof categories
-export const categoryIds: CategoryId[] = [
+const personalCategoryIds = [
   'food', 'transport', 'machine', 'clothes', 'hair', 'vet', 'meal', 'spotify',
   'giftExpense', 'bet', 'quiniela', 'otherExpense',
   'salary', 'betIncome', 'quinielaIncome', 'gift', 'otherIncome',
 ]
+
+const baseCategoryIds = [
+  'food', 'transport', 'clothes', 'hair', 'meal', 'giftExpense', 'home', 'health', 'leisure',
+  'pets', 'subscriptions', 'otherExpense', 'salary', 'gift', 'otherIncome',
+]
+const personalOnly = personalCategoryIds.filter(id => !baseCategoryIds.includes(id))
+const fallbackIds = ['otherExpense', 'otherIncome']
+export const maxCategoryName = 40
+export type CategoryChange = { id: CategoryId, name: string, hidden: boolean, kind?: 'expense' | 'income' }
+export type CategoryConfig = { legacy: boolean, changes: CategoryChange[] }
+export const defaultCategories: CategoryConfig = { legacy: false, changes: [] }
+export const legacyCategories: CategoryConfig = { legacy: true, changes: [] }
+
+export function categoryCatalog(config: CategoryConfig) {
+  const values = { ...categories }
+  for (const { id, name, kind } of config.changes) {
+    if (kind) values[id] = { name, kind, color: kind === 'income' ? '#55a889' : '#8298ad' }
+    else values[id] = { ...values[id], name }
+  }
+  const starting = config.legacy ? [...personalCategoryIds, ...baseCategoryIds] : baseCategoryIds
+  const ids = [...new Set([...starting, ...config.changes.map(change => change.id)])]
+    .filter(id => !fallbackIds.includes(id)).concat(fallbackIds)
+  const hidden = new Set(config.changes.filter(change => change.hidden).map(change => change.id))
+  return { categories: values, ids, visibleIds: ids.filter(id => !hidden.has(id)), hidden }
+}
+
+export function mergeCategoryConfigs(current: CategoryConfig, incoming: CategoryConfig | undefined, references: CategoryId[]): CategoryConfig {
+  const changes = new Map(current.changes.map(change => [change.id, change]))
+  for (const change of incoming?.changes ?? []) {
+    const existing = changes.get(change.id)
+    if (existing && existing.kind !== change.kind) throw new Error('La copia contiene una categoría con un tipo distinto al guardado.')
+    changes.set(change.id, change)
+  }
+  return {
+    legacy: current.legacy || !!incoming?.legacy || references.some(id => personalOnly.includes(id)),
+    changes: [...changes.values()],
+  }
+}
 
 // Keep historical categories readable and combine existing supermarket entries with food.
 export function displayCategory(category: CategoryId): CategoryId {
@@ -118,7 +159,7 @@ export interface Ledger {
 
 export type Favorite = Pick<Entry, 'id' | 'category' | 'concept' | 'cents' | 'payment'>
 export type BackupSettings = { historyStart: string, theme: Theme, design: Design }
-export interface BackupExtras { favorites?: Favorite[], settings?: BackupSettings }
+export interface BackupExtras { favorites?: Favorite[], settings?: BackupSettings, categoryConfig?: CategoryConfig }
 
 export function accountBalances({ entries, openingCents }: Ledger, month: string) {
   let closing = openingCents
@@ -218,7 +259,28 @@ function record(value: unknown): value is Record<string, unknown> {
 
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
 
-function readReminders(value: unknown): Reminder[] {
+function readCategoryConfig(value: unknown): CategoryConfig {
+  if (!record(value) || typeof value.legacy !== 'boolean' || !Array.isArray(value.changes)) {
+    throw new Error('La copia contiene categorías no válidas.')
+  }
+  const ids = new Set<CategoryId>()
+  const changes: CategoryChange[] = value.changes.map((item: unknown) => {
+    if (!record(item)) throw new Error('La copia contiene una categoría no válida.')
+    const { id, name, kind, hidden } = item
+    const builtIn = typeof id === 'string' && [...baseCategoryIds, ...personalCategoryIds].includes(id)
+    if (typeof id !== 'string' || ids.has(id) || typeof name !== 'string' || !name.trim() ||
+      name.trim().length > maxCategoryName || typeof hidden !== 'boolean' ||
+      (builtIn ? kind !== undefined || (fallbackIds.includes(id) && hidden) :
+        (!id.startsWith('custom-') || !validId(id.slice(7)) || (kind !== 'expense' && kind !== 'income')))) {
+      throw new Error('La copia contiene una categoría no válida o duplicada.')
+    }
+    ids.add(id)
+    return { id, name: name.trim(), hidden, ...(kind === 'expense' || kind === 'income' ? { kind } : {}) }
+  })
+  return { legacy: value.legacy, changes }
+}
+
+function readReminders(value: unknown, catalog: Record<CategoryId, Category>): Reminder[] {
   if (!Array.isArray(value)) throw new Error('La lista de recordatorios de la copia no es válida.')
   const ids = new Set<string>()
   return value.map(item => {
@@ -227,8 +289,8 @@ function readReminders(value: unknown): Reminder[] {
     if (!validId(id) || ids.has(id.toLowerCase()) || typeof title !== 'string' || !title.trim() ||
       title.length > reminderTitleLimit || !validReminderTime(at) || typeof paid !== 'boolean' ||
       (cents !== undefined && (typeof cents !== 'number' || !Number.isSafeInteger(cents) || cents <= 0 || cents > MAX_CENTS)) ||
-      (category !== undefined && (typeof category !== 'string' || !Object.hasOwn(categories, category) ||
-        categories[category as CategoryId].kind !== 'expense'))) {
+      (category !== undefined && (typeof category !== 'string' || !Object.hasOwn(catalog, category) ||
+        catalog[category].kind !== 'expense'))) {
       throw new Error('La copia contiene recordatorios inválidos o duplicados.')
     }
     ids.add(id.toLowerCase())
@@ -237,8 +299,8 @@ function readReminders(value: unknown): Reminder[] {
   })
 }
 
-export function validFavorite(value: unknown): value is Favorite {
-  return record(value) && validId(value.id) && typeof value.category === 'string' && Object.hasOwn(categories, value.category) &&
+export function validFavorite(value: unknown, catalog = categories): value is Favorite {
+  return record(value) && validId(value.id) && typeof value.category === 'string' && Object.hasOwn(catalog, value.category) &&
     typeof value.concept === 'string' && value.concept.length <= MAX_CONCEPT &&
     (value.payment === undefined || value.payment === 'cash' || value.payment === 'bank') &&
     typeof value.cents === 'number' && Number.isSafeInteger(value.cents) && value.cents > 0 && value.cents <= MAX_CENTS
@@ -260,14 +322,14 @@ function readRefunds(value: unknown, expense: Entry): Refund[] {
   })
 }
 
-function readEntry(value: unknown, version: number): Entry {
+function readEntry(value: unknown, version: number, catalog: Record<CategoryId, Category>): Entry {
   if (!record(value)) throw new Error('La copia contiene un movimiento ilegible.')
   const { id, kind, cents, category, concept, date, createdAt, payment, fromFavorite, refunds } = value
   if (!validId(id)
       || (kind !== 'income' && kind !== 'expense' && !(version >= 3 && kind === 'withdrawal'))
       || typeof cents !== 'number' || !Number.isSafeInteger(cents) || cents <= 0 || cents > MAX_CENTS
-      || typeof category !== 'string' || !Object.hasOwn(categories, category)
-      || categories[category as CategoryId].kind !== kind
+      || typeof category !== 'string' || !Object.hasOwn(catalog, category)
+      || catalog[category].kind !== kind
       || (payment !== undefined && ((kind !== 'expense' && !(kind === 'income' && version >= 5)) || (payment !== 'cash' && payment !== 'bank')))
       || (fromFavorite !== undefined && (kind !== 'expense' || fromFavorite !== true))
       || (refunds !== undefined && (kind !== 'expense' || version < 4))
@@ -282,15 +344,15 @@ function readEntry(value: unknown, version: number): Entry {
   return entry
 }
 
-export function makeBackup({ entries, openingCents, reminders }: Ledger, { favorites, settings }: BackupExtras = {}) {
+export function makeBackup({ entries, openingCents, reminders }: Ledger, { favorites, settings, categoryConfig }: BackupExtras = {}) {
   const transactions = entries.map<Entry>(({ payment, ...entry }) => {
     const source = paymentSource({ category: entry.category, payment })
     if (entry.kind === 'expense') return { ...entry, payment: source, refunds: entry.refunds?.length ? entry.refunds : undefined }
     return source === 'cash' ? { ...entry, payment: source } : entry
   })
-  const version = transactions.some(entry => entry.kind === 'income' && entry.payment === 'cash') ? 5
+  const version = categoryConfig ? 6 : transactions.some(entry => entry.kind === 'income' && entry.payment === 'cash') ? 5
     : transactions.some(entry => entry.refunds?.length) ? 4 : 3
-  return { app: 'mi-dinero', version, currency: 'EUR', openingCents, exportedAt: new Date().toISOString(), transactions, reminders, favorites, settings }
+  return { app: 'mi-dinero', version, currency: 'EUR', openingCents, exportedAt: new Date().toISOString(), transactions, reminders, favorites, settings, categoryConfig }
 }
 
 export function readBackup(text: string): Ledger & BackupExtras {
@@ -298,18 +360,21 @@ export function readBackup(text: string): Ledger & BackupExtras {
   try { data = JSON.parse(text) } catch { throw new Error('El archivo no contiene JSON válido.') }
   if (!record(data) || data.app !== 'mi-dinero') throw new Error('Selecciona una copia creada con Mi Dinero.')
   const { version } = data
-  if ((version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) || data.currency !== 'EUR') throw new Error('La versión o la moneda de esta copia es incompatible.')
+  if ((version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6) || data.currency !== 'EUR') throw new Error('La versión o la moneda de esta copia es incompatible.')
   if (!Array.isArray(data.transactions)) throw new Error('Falta la lista de movimientos en la copia.')
-  const entries = data.transactions.map(value => readEntry(value, version))
+  const categoryConfig = version === 6 ? readCategoryConfig(data.categoryConfig) : undefined
+  const catalog = categoryConfig ? categoryCatalog(categoryConfig).categories : categories
+  const entries = data.transactions.map(value => readEntry(value, version, catalog))
   if (new Set(entries.map(entry => entry.id)).size !== entries.length) throw new Error('La copia contiene movimientos duplicados.')
   const openingCents = data.version === 1 ? 0 : data.openingCents
   if (typeof openingCents !== 'number' || !Number.isSafeInteger(openingCents) || Math.abs(openingCents) > MAX_CENTS) {
     throw new Error('La copia contiene un saldo inicial no válido.')
   }
   const backup: Ledger & BackupExtras = { entries, openingCents }
-  if (data.reminders !== undefined) backup.reminders = readReminders(data.reminders)
+  if (categoryConfig) backup.categoryConfig = categoryConfig
+  if (data.reminders !== undefined) backup.reminders = readReminders(data.reminders, catalog)
   if (data.favorites !== undefined) {
-    if (!Array.isArray(data.favorites) || !data.favorites.every(validFavorite) ||
+    if (!Array.isArray(data.favorites) || !data.favorites.every((item): item is Favorite => validFavorite(item, catalog)) ||
       new Set(data.favorites.map(favorite => favorite.id.toLowerCase())).size !== data.favorites.length) {
       throw new Error('La copia contiene favoritos con datos no válidos o duplicados.')
     }

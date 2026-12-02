@@ -1,11 +1,11 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { savedDesign, savedTheme, validDesign, validTheme, type Design, type Theme } from './appearance'
 import { readFavorites } from './favorites'
-import { calendarDay, equalEntry, newEntryId, validMonth, type BackupExtras, type Entry, type Favorite, type Ledger } from './ledger'
+import { calendarDay, defaultCategories, equalEntry, legacyCategories, mergeCategoryConfigs, newEntryId, validMonth, type BackupExtras, type CategoryConfig, type Entry, type Favorite, type Ledger } from './ledger'
 import { sameReminder, type Reminder } from './reminders'
 
 interface LedgerDB extends DBSchema {
-  settings: { key: 'openingCents' | 'historyStart' | 'theme' | 'design' | 'favorites', value: number | string | Favorite[] }
+  settings: { key: 'openingCents' | 'historyStart' | 'theme' | 'design' | 'favorites' | 'categories', value: number | string | Favorite[] | CategoryConfig }
   entries: { key: string, value: Entry }
   reminders: { key: string, value: Reminder }
 }
@@ -18,7 +18,10 @@ function database() {
         if (oldVersion < 1) db.createObjectStore('entries', { keyPath: 'id' })
         if (oldVersion < 2) {
           const settings = db.createObjectStore('settings')
-          if (oldVersion === 0) void settings.put(calendarDay().slice(0, 4) + '-01', 'historyStart')
+          if (oldVersion === 0) {
+            void settings.put(calendarDay().slice(0, 4) + '-01', 'historyStart')
+            void settings.put(defaultCategories, 'categories')
+          }
         }
         if (oldVersion < 3) db.createObjectStore('reminders', { keyPath: 'id' })
       },
@@ -35,16 +38,25 @@ function database() {
 export async function readLedger(): Promise<Ledger & Required<BackupExtras> & { reminders: Reminder[] }> {
   const tx = (await database()).transaction(['entries', 'settings', 'reminders'])
   const settings = tx.objectStore('settings')
-  const [entries, opening, reminders, start, theme, design, favorites] = await Promise.all([
+  const [entries, opening, reminders, start, theme, design, favorites, categoryConfig] = await Promise.all([
     tx.objectStore('entries').getAll(), settings.get('openingCents'), tx.objectStore('reminders').getAll(), settings.get('historyStart'),
-    settings.get('theme'), settings.get('design'), settings.get('favorites'),
+    settings.get('theme'), settings.get('design'), settings.get('favorites'), settings.get('categories') as Promise<CategoryConfig | undefined>,
   ])
   return {
     entries, openingCents: typeof opening === 'number' ? opening : 0, reminders,
+    categoryConfig: categoryConfig ?? legacyCategories,
     favorites: Array.isArray(favorites) ? favorites : readFavorites(),
     settings: { historyStart: validMonth(start) ? start : '2026-09',
       theme: validTheme(theme) ? theme : savedTheme(), design: validDesign(design) ? design : savedDesign() },
   }
+}
+
+export async function saveCategories(next: CategoryConfig, expected: CategoryConfig) {
+  const tx = (await database()).transaction('settings', 'readwrite')
+  const current = (await tx.store.get('categories')) ?? legacyCategories
+  if (JSON.stringify(current) !== JSON.stringify(expected)) throw new ChangedDataError()
+  await Promise.all([tx.store.put(next, 'categories'), tx.done])
+  notifyReaders()
 }
 
 export async function saveTheme(theme: Theme) {
@@ -164,7 +176,7 @@ export async function changeReminder(original: Reminder, replacement: Reminder |
   notifyReaders()
 }
 
-export async function restoreLedger(ledger: Ledger, expected: Ledger, extras: BackupExtras = {}) {
+export async function restoreLedger(ledger: Ledger & BackupExtras, expected: Ledger & BackupExtras, extras: BackupExtras = {}) {
   const tx = (await database()).transaction(['entries', 'settings', 'reminders'], 'readwrite')
   const store = tx.objectStore('entries')
   const settings = tx.objectStore('settings')
@@ -185,6 +197,17 @@ export async function restoreLedger(ledger: Ledger, expected: Ledger, extras: Ba
       await reminders.clear()
       await Promise.all(ledger.reminders.map(reminder => reminders.add(reminder)))
     }
+    const currentCategories = (await settings.get('categories') as CategoryConfig | undefined) ?? legacyCategories
+    if (expected.categoryConfig && JSON.stringify(currentCategories) !== JSON.stringify(expected.categoryConfig)) {
+      throw new ChangedDataError()
+    }
+    const references = [
+      ...ledger.entries.map(entry => entry.category),
+      ...(ledger.reminders ?? []).flatMap(reminder => reminder.category ? [reminder.category] : []),
+      ...(extras.favorites ?? []).map(favorite => favorite.category),
+    ]
+    const categoryConfig = mergeCategoryConfigs(currentCategories, ledger.categoryConfig, references)
+    await settings.put(categoryConfig, 'categories')
     await store.clear()
     await settings.put(ledger.openingCents, 'openingCents')
     if (extras.favorites) await settings.put(extras.favorites, 'favorites')

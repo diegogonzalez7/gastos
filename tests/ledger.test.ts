@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  accountBalances, calendarDay, compareEntries, latestFirst, parseOpening, makeBackup, monthly, parseAmount, readBackup,
-  searchText, shiftMonth, summarize, validDay, type Entry, type PaymentSource, type Refund,
+  accountBalances, calendarDay, categoryCatalog, compareEntries, defaultCategories, legacyCategories, mergeCategoryConfigs, latestFirst, parseOpening, makeBackup, monthly, parseAmount, readBackup,
+  searchText, shiftMonth, summarize, validDay, type CategoryConfig, type Entry, type PaymentSource, type Refund,
 } from '../src/ledger.ts'
 
 const expense: Entry = {
@@ -146,4 +146,34 @@ test('se restauran las copias anteriores y los conceptos vacíos', () => {
   for (const openingCents of [undefined, null, '20', 0.5, 1e12]) {
     assert.throws(() => readBackup(JSON.stringify({ ...old, version: 2, openingCents })))
   }
+})
+
+
+test('las copias llevan las categorías personalizadas y validan sus referencias', () => {
+  const id = 'custom-33333333-3333-4333-8333-333333333333'
+  const categoryConfig: CategoryConfig = {
+    legacy: false,
+    changes: [{ id, name: 'Material', hidden: true, kind: 'expense' }],
+  }
+  const favorite = { id: income.id, category: id, concept: '', cents: 100 }
+  const copy = makeBackup({ entries: [{ ...expense, category: id }], openingCents: 0 }, { categoryConfig, favorites: [favorite] })
+  assert.equal(copy.version, 6)
+  const restored = readBackup(JSON.stringify(copy))
+  assert.deepEqual(restored.categoryConfig, categoryConfig)
+  assert.deepEqual(restored.favorites, [favorite])
+  assert.equal(restored.entries[0].category, id)
+  const catalog = categoryCatalog(restored.categoryConfig!)
+  assert.equal(catalog.categories[id].name, 'Material')
+  assert.ok(catalog.ids.includes(id))
+  assert.ok(!catalog.visibleIds.includes(id))
+  assert.throws(() => readBackup(JSON.stringify({ ...copy, categoryConfig: defaultCategories })), /movimiento/)
+  assert.throws(() => readBackup(JSON.stringify({
+    ...copy, categoryConfig: { legacy: false, changes: [{ ...categoryConfig.changes[0], kind: 'income' }] },
+  })), /movimiento/)
+  assert.throws(() => readBackup(JSON.stringify({
+    ...copy, categoryConfig: { legacy: false, changes: [...categoryConfig.changes, ...categoryConfig.changes] },
+  })), /categoría/)
+  assert.ok(!categoryCatalog(defaultCategories).visibleIds.includes('machine'))
+  assert.ok(categoryCatalog(legacyCategories).visibleIds.includes('machine'))
+  assert.ok(mergeCategoryConfigs(defaultCategories, undefined, ['machine']).legacy)
 })

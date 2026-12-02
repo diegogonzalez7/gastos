@@ -168,3 +168,9 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 - [x] Las retiradas muestran Cuenta bancaria → Efectivo y se localizan con el filtro bancario.
 - [x] Deshacer recupera un movimiento borrado y sus reembolsos vinculados, o un reembolso borrado de forma individual.
 - [x] Las copias locales y de Dropbox pueden incluir favoritos, tema, diseño y mes de inicio. La restauración permite elegir qué opciones recuperar junto al historial.
+
+## Categorías personalizadas
+
+- [x] Las instalaciones nuevas empiezan con una lista general de gastos e ingresos. Las anteriores conservan sus categorías personales y pueden usar las nuevas. Comida se muestra como Comer fuera.
+- [x] Ajustes permite crear, renombrar y ocultar categorías. Los movimientos, recordatorios y favoritos conservan su categoría por identificador.
+- [x] Las copias locales y de Dropbox llevan el catálogo y son compatibles con las versiones anteriores.

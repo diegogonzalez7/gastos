@@ -67,6 +67,7 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
     const extras = {
       favorites: includeFavorites || (beforeRestoring && restoreFavorites) ? snapshot.favorites : undefined,
       settings: includeSettings || (beforeRestoring && restoreSettings) ? snapshot.settings : undefined,
+      categoryConfig: snapshot.categoryConfig.legacy || snapshot.categoryConfig.changes.length ? snapshot.categoryConfig : undefined,
     }
     return new File([JSON.stringify(makeBackup(snapshot, extras), null, 2)], prefix + calendarDay() + '.json', { type: backupType })
   }
@@ -200,6 +201,7 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
       <p>Saldo inicial del banco que se restaurará: <strong className="money">{money(preview.ledger.openingCents)}</strong>.
         {preview.ledger.openingCents !== preview.current.openingCents && <> Saldo inicial actual: <strong className="money">{money(preview.current.openingCents)}</strong>.</>}</p>
       {preview.ledger.reminders && <p>Recordatorios que se restaurarán: <strong>{preview.ledger.reminders.length}</strong>.</p>}
+      {preview.ledger.categoryConfig && <p>Las categorías de la copia se incorporarán a este dispositivo.</p>}
       {preview.ledger.entries.length === 0 && <p className="form-error">Esta copia dejará tu historial vacío.</p>}
       {(preview.ledger.favorites || preview.ledger.settings) && <fieldset className="backup-extras">
         <legend>Restaurar también</legend>
@@ -209,7 +211,8 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
           onChange={event => setRestoreSettings(event.target.checked)} />Restaurar ajustes</label>}
         <p className="entry-hint">Las opciones marcadas reemplazan las de este dispositivo.</p>
       </fieldset>}
-      {(preview.current.entries.length > 0 || preview.current.openingCents !== 0 || !!preview.current.reminders?.length || restoreFavorites || restoreSettings) &&
+      {(preview.current.entries.length > 0 || preview.current.openingCents !== 0 || !!preview.current.reminders?.length ||
+        !!preview.current.categoryConfig.changes.length || restoreFavorites || restoreSettings) &&
         <div className="backup-actions save-before-restore">
           {dropbox.refreshToken && <button className="secondary" disabled={busy} onClick={() => runCloud(() => uploadToDropbox(true))}>
             <CloudUpload size={16} />Guardar mi historial actual en Dropbox
@@ -234,7 +237,7 @@ export function Backups({ ledger, onClose, onBack, onRestored }: {
       <CloudBackups settings={dropbox} onSettings={setDropbox} busy={busy} run={runCloud} files={cloudFiles}
         onFiles={setCloudFiles} review={review} onUpload={uploadToDropbox} feedback={!preview && cloudFeedback} />
       <div className="backup-option"><span className="utility-icon"><Download size={21} /></span>
-        <div><h3>Exportar copia</h3><p>Guarda tus movimientos, saldo inicial y recordatorios en un archivo JSON.</p>
+        <div><h3>Exportar copia</h3><p>Guarda tus movimientos, saldo inicial, categorías y recordatorios en un archivo JSON.</p>
           {lastExport && <p>Última exportación: <time dateTime={lastExport}>{dateLabel(lastExport, { dateStyle: 'long' })}</time></p>}
           <div className="backup-actions">
             <button className="secondary" disabled={busy} onClick={() => download()}><Download size={16} />Descargar copia</button>

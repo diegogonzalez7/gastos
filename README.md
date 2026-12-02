@@ -31,6 +31,7 @@ Abre la dirección que muestra Vite en la terminal. Para probar la interfaz desd
 - **Favoritos con importe.** En **Resumen → Registro rápido → Añadir favorito**, guarda un gasto o ingreso con su importe, categoría y concepto. Al tocar el favorito se abre un movimiento editable con la fecha de hoy. Usa **Gestionar favoritos** para añadir, editar o borrar accesos. Cada dispositivo guarda sus propios favoritos.
 - **Presentación del historial.** Los gastos registrados desde favoritos y los de Máquina Trabajo muestran la categoría como título. El concepto se conserva en el formulario y en la búsqueda.
 - **Entender los gastos.** **Categorías** ordena los gastos del mes por importe y muestra su porcentaje. Toca una categoría del desglose para consultar los movimientos que la componen.
+- **Personalizar categorías.** En **Ajustes → Categorías** puedes crear categorías de gasto o ingreso, cambiar su nombre y ocultarlas del selector de movimientos nuevos. Los cambios de nombre también se ven en el historial. Las instalaciones anteriores conservan sus categorías personales y reciben la lista base. La categoría Comida aparece ahora como Comer fuera.
 - **Apariencia.** En **Ajustes → Apariencia** puedes elegir claro, oscuro o seguir el tema del sistema.
 
 En el móvil, abre **Ajustes** desde **Más**. En el ordenador, está en la barra lateral. Dentro de **Apariencia → Diseños** puedes usar **Original**, **Medianoche**, **Grafito**, **Ciruela** o **Arena**. Medianoche, Grafito y Ciruela tienen fondo oscuro. Arena usa tonos crema. La elección se guarda en cada dispositivo y al volver a Original se recupera el modo de color que tenías seleccionado allí.
@@ -44,6 +45,8 @@ Abre **Ajustes → Copias de seguridad**. **Descargar copia** guarda el saldo in
 Las copias nuevas conservan las formas de pago, las retiradas y los reembolsos de cada gasto. Puedes restaurar las copias anteriores. Los gastos antiguos de Máquina Trabajo se interpretan como efectivo también al restaurarlos.
 
 Antes de descargar, compartir o subir la copia a Dropbox, puedes marcar **Incluir favoritos** e **Incluir ajustes de tema, diseño y mes de inicio**. La vista previa de restauración permite escoger cuáles recuperar. Cada opción marcada reemplaza su contenido en ese dispositivo. Si eliges recuperar estas opciones, la copia previa a restaurar también las conserva. La conexión a Dropbox se configura en cada dispositivo.
+
+Las copias incluyen automáticamente las categorías personalizadas, sus nombres y su visibilidad. Al restaurar se incorporan al catálogo de ese dispositivo por identificador, junto con las categorías originales que ya tuviera.
 
 El panel indica la fecha de la última exportación iniciada desde el dispositivo. Si el navegador admite compartir archivos, **Compartir copia** abre el menú del sistema para enviarla o guardarla en **Archivos**.
 

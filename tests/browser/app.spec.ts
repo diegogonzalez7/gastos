@@ -29,6 +29,22 @@ async function add(page: Page, concept: string, amount: string, date: string, ca
   await dismissMovementConfirmation(page)
 }
 
+async function usePreviousCategoryList(page: Page) {
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('mi-dinero')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const transaction = db.transaction('settings', 'readwrite')
+      transaction.objectStore('settings').delete('categories')
+      transaction.oncomplete = () => { db.close(); resolve() }
+      transaction.onerror = () => { db.close(); reject(transaction.error) }
+    }
+  }))
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Nuevo movimiento' })).toBeEnabled()
+}
+
 async function backups(page: Page) {
   const settings = await openSettings(page)
   await settings.getByRole('button', { name: 'Copias de seguridad', exact: true }).click()
@@ -189,7 +205,7 @@ test('Ajustes agrupa las opciones y permite volver desde sus secciones', async (
   await menu.getByRole('button', { name: 'Ajustes', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Ajustes' })
   for (const [section, name] of [
-    ['General', 'General'], ['Apariencia', 'Apariencia'],
+    ['General', 'General'], ['Categorías', 'Categorías'], ['Apariencia', 'Apariencia'],
     ['Notificaciones', 'Aviso del cierre mensual'], ['Copias de seguridad', 'Copias de seguridad'],
   ]) {
     await settings.getByRole('button', { name: section, exact: true }).click()
@@ -400,6 +416,7 @@ test('la PWA abre bajo una subruta y el libro funciona sin red', async ({ page, 
 })
 
 test('Dropbox conserva varias copias y permite restaurarlas entre dispositivos', async ({ page, context, browser, baseURL }) => {
+  await usePreviousCategoryList(page)
   const appKey = 'mi-dinero-pruebas'
   const challenges = new Map<string, string>()
   const cloud = new Map<string, { name: string, server_modified: string, rev: string, contents: string }>()
@@ -541,6 +558,7 @@ test('Dropbox conserva varias copias y permite restaurarlas entre dispositivos',
 })
 
 test('un favorito conserva importe y categoría y abre un movimiento con fecha de hoy', async ({ page }) => {
+  await usePreviousCategoryList(page)
   await page.clock.setFixedTime(new Date('2026-11-24T12:00:00+01:00'))
   await page.reload()
   const quick = page.getByRole('region', { name: 'Registro rápido' })
@@ -866,6 +884,14 @@ test('actualizar la app conserva la base de datos anterior', async ({ browser, p
       req.onerror = () => reject(req.error)
     }))
     await tab.goto(page.url())
+    await tab.getByRole('button', { name: 'Nuevo movimiento' }).click()
+    const editor = tab.getByRole('dialog', { name: 'Nuevo movimiento' })
+    await expect(editor.getByRole('option', { name: 'Máquina Trabajo', exact: true })).toBeAttached()
+    await expect(editor.getByRole('option', { name: 'Comer fuera', exact: true })).toBeAttached()
+    await editor.getByRole('button', { name: 'Ingreso', exact: true }).click()
+    await expect(editor.getByRole('option', { name: 'Quiniela', exact: true })).toBeAttached()
+    await editor.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await tab.getByRole('dialog', { name: '¿Descartar cambios?' }).getByRole('button', { name: 'Descartar cambios' }).click()
     const strip = tab.getByRole('region', { name: 'Saldos de la cuenta' })
     await expect(strip.locator('strong').last()).toContainText('-14,00')
     await expect(strip.locator('strong').first()).toContainText('0,00')
@@ -944,13 +970,71 @@ test('categorías solicitadas, teclado y movimientos de versiones anteriores', a
   await expect(amount).not.toBeFocused()
   await expect(dialog.getByLabel('Concepto')).toHaveAttribute('inputmode', 'text')
   const options = await dialog.getByLabel('Categoría').locator('option').allTextContents()
-  expect(options).toEqual(['Alimentación', 'Transporte', 'Máquina Trabajo', 'Ropa', 'Peluquería', 'Veterinario', 'Comida', 'Spotify', 'Regalo', 'Bet365', 'Quiniela', 'Otro'])
+  expect(options).toEqual(['Alimentación', 'Transporte', 'Ropa', 'Peluquería', 'Comer fuera', 'Regalo', 'Hogar', 'Salud', 'Ocio', 'Mascotas', 'Suscripciones', 'Otro'])
   await dialog.getByRole('button', { name: 'Ingreso', exact: true }).click()
-  expect(await dialog.getByLabel('Categoría').locator('option').allTextContents()).toEqual(['Nómina', 'Bet365', 'Quiniela', 'Regalo', 'Otro'])
+  expect(await dialog.getByLabel('Categoría').locator('option').allTextContents()).toEqual(['Nómina', 'Regalos', 'Otro'])
   await dialog.getByRole('button', { name: 'Cerrar' }).click()
   await dialog.getByRole('button', { name: 'Descartar cambios' }).click()
   await page.getByRole('button', { name: 'Editar saldo inicial' }).click()
   await expect(page.getByLabel('Saldo inicial en euros')).toHaveAttribute('inputmode', 'decimal')
+})
+
+test('las categorías personalizadas se pueden renombrar, ocultar y llevar en una copia', async ({ page, browser }) => {
+  const settings = await openSettings(page)
+  await settings.getByRole('button', { name: 'Categorías', exact: true }).click()
+  const manager = page.getByRole('dialog', { name: 'Categorías', exact: true })
+  await manager.getByRole('button', { name: 'Nueva categoría' }).click()
+  const form = page.getByRole('dialog', { name: 'Nueva categoría' })
+  await form.getByLabel('Nombre', { exact: true }).fill('Material de dibujo')
+  await form.getByRole('button', { name: 'Guardar categoría' }).click()
+  await expect(manager.getByText('Material de dibujo', { exact: true })).toBeVisible()
+  await manager.getByRole('button', { name: 'Cerrar', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
+  const editor = page.getByRole('dialog', { name: 'Nuevo movimiento' })
+  await editor.getByLabel('Importe', { exact: true }).fill('7,50')
+  await editor.getByLabel('Categoría').selectOption({ label: 'Material de dibujo' })
+  await editor.getByRole('button', { name: 'Guardar movimiento' }).click()
+  await dismissMovementConfirmation(page)
+
+  await openSettings(page)
+  await settings.getByRole('button', { name: 'Categorías', exact: true }).click()
+  await manager.getByRole('button', { name: 'Editar Material de dibujo · gastos' }).click()
+  const rename = page.getByRole('dialog', { name: 'Editar categoría' })
+  await rename.getByLabel('Nombre', { exact: true }).fill('Dibujo')
+  await rename.getByLabel(/Ocultar en los movimientos nuevos/).check()
+  await rename.getByRole('button', { name: 'Guardar categoría' }).click()
+  await expect(manager.getByRole('button', { name: 'Editar Dibujo · gastos' })).toContainText('Oculta')
+  await page.reload()
+  const entry = page.getByRole('button', { name: 'Editar Dibujo', exact: true })
+  await expect(entry).toBeVisible()
+  await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
+  await expect(editor.getByRole('option', { name: 'Dibujo', exact: true })).toHaveCount(0)
+  await editor.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await entry.click()
+  const edit = page.getByRole('dialog', { name: 'Editar movimiento' })
+  await expect(edit.getByLabel('Categoría').locator('option:checked')).toHaveText('Dibujo')
+  await edit.getByRole('button', { name: 'Cerrar', exact: true }).click()
+
+  await backups(page)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar copia', exact: true }).click(),
+  ])
+  const copy = await readFile((await download.path())!)
+  const second = await browser.newContext()
+  try {
+    const tab = await second.newPage()
+    await tab.clock.setFixedTime(new Date('2026-11-25T12:00:00+01:00'))
+    await tab.goto(page.url())
+    await backups(tab)
+    await tab.locator('input[type="file"]').setInputFiles({ name: 'categorias.json', mimeType: 'application/json', buffer: copy })
+    await tab.getByRole('button', { name: 'Restaurar copia', exact: true }).click()
+    await expect(tab.getByRole('button', { name: 'Editar Dibujo', exact: true })).toBeVisible()
+    const otherSettings = await openSettings(tab)
+    await otherSettings.getByRole('button', { name: 'Categorías', exact: true }).click()
+    await expect(tab.getByRole('button', { name: 'Editar Dibujo · gastos' })).toContainText('Oculta')
+    await expect(tab.getByRole('button', { name: 'Editar Máquina Trabajo · gastos' })).toHaveCount(0)
+  } finally { await second.close() }
 })
 
 test('Supermercado anterior se agrupa en Alimentación sin perder movimientos', async ({ page }) => {
@@ -981,6 +1065,7 @@ test('Supermercado anterior se agrupa en Alimentación sin perder movimientos', 
 })
 
 test('escribir la coma primero completa el cero y guarda el gasto en céntimos', async ({ page }) => {
+  await usePreviousCategoryList(page)
   await page.getByRole('button', { name: 'Nuevo movimiento' }).click()
   const dialog = page.getByRole('dialog')
   const amount = dialog.getByLabel('Importe', { exact: true })
@@ -1030,6 +1115,7 @@ test('un mes anterior se destaca, Hoy cambia la fecha y cerrar protege el borrad
 })
 
 test('duplicar un movimiento permite confirmar una copia con fecha de hoy', async ({ page }) => {
+  await usePreviousCategoryList(page)
   await page.clock.setFixedTime(new Date('2026-11-23T12:00:00+01:00'))
   await add(page, 'Café', '0,90', '2026-10-01', 'machine')
   await page.getByRole('button', { name: 'Editar Máquina Trabajo · Café' }).click()
@@ -1147,6 +1233,7 @@ test('recuperar una copia antigua conserva los recordatorios guardados', async (
 })
 
 test('el cierre aparece al cambiar de mes y se puede volver a ver o abrir su historial', async ({ page }) => {
+  await usePreviousCategoryList(page)
   await page.clock.setSystemTime(new Date('2026-11-30T23:58:00+01:00'))
   await page.reload()
   await setHistoryStart(page, '2026', '09')
@@ -1316,6 +1403,7 @@ test('el aviso mensual genera una cita recurrente y enlaza al atajo existente', 
 })
 
 test('los diseños se pueden previsualizar, se recuerdan y conservan el modo del original', async ({ page }) => {
+  await usePreviousCategoryList(page)
   await page.clock.setFixedTime(new Date('2026-11-24T12:00:00+01:00'))
   const root = page.locator('html')
   const openDesigns = async () => {
@@ -1596,6 +1684,7 @@ test('los movimientos futuros de una copia se conservan y aparecen al llegar su 
 })
 
 test('registrar un gasto desde Recordatorios rellena los datos y confirma el pago una sola vez', async ({ page, context }) => {
+  await usePreviousCategoryList(page)
   const dialog = await openReminders(page)
   await dialog.getByRole('button', { name: 'Nuevo recordatorio' }).click()
   await dialog.getByLabel('Qué quieres pagar').fill('Spotify de noviembre')

@@ -1,6 +1,7 @@
+import { useCategories } from '../categoryContext'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, ChartNoAxesColumn, ChartPie, ChevronLeft, ChevronRight, CirclePlay, House, Landmark, Pause, PiggyBank, Play, ReceiptText, type LucideIcon } from 'lucide-react'
-import { categories, dateLabel, displayCategory, money, monthLabel, netExpense, percent } from '../ledger'
+import { dateLabel, displayCategory, money, monthLabel, netExpense, percent, type Category } from '../ledger'
 import type { MonthlyReport } from '../monthlyReport'
 import { CategoryBadge, FittedAmount, Modal } from './ui'
 import './monthly-story.css'
@@ -26,7 +27,7 @@ interface StorySlide {
 const slideDuration = 30_000
 const storyPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
 
-function storySlides({ month, totals, opening, closing, savingsRate, movementCount, expenseCount, spendingDays, largestExpense, previous }: MonthlyReport): StorySlide[] {
+function storySlides({ month, totals, opening, closing, savingsRate, movementCount, expenseCount, spendingDays, largestExpense, previous }: MonthlyReport, categories: Record<string, Category>): StorySlide[] {
   const top = totals.breakdown[0]
   const [year, monthNumber] = month.split('-').map(Number)
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
@@ -146,7 +147,8 @@ export function MonthlyStory({ report, onClose, onHistory, onHome }: {
   const pointer = useRef<{ x: number, y: number, id: number } | null>(null)
   const progress = useRef<HTMLSpanElement>(null)
   const playback = useRef({ index: -1, elapsed: 0 })
-  const slides = storySlides(report)
+  const { categories } = useCategories()
+  const slides = storySlides(report, categories)
   const index = Math.min(position.index, slides.length - 1)
   const slide = slides[index]
   const SlideIcon = slide.icon
