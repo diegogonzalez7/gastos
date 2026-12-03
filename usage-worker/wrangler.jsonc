@@ -1,0 +1,16 @@
+{
+  "name": "mi-dinero-uso",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-11-25",
+  "observability": { "enabled": false },
+  "vars": {
+    "APP_ORIGIN": "https://diegogonzalez7.github.io"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mi-dinero-uso",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

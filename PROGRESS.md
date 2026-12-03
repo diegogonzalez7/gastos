@@ -182,3 +182,9 @@ Se superaron siete pruebas de dominio y dieciocho pruebas de navegador en la com
 - [x] La lista de categorías se puede reordenar manteniendo pulsado y arrastrando, o con el teclado. El selector y las copias conservan el orden.
 - [x] Durante el arrastre, la fila sigue el gesto, las demás se apartan y la fila se acomoda en su nueva posición al soltarla.
 - [x] Se pueden eliminar categorías del selector y de Ajustes conservando sus movimientos y sus nombres en el historial y las copias.
+
+## Contador de uso experimental
+
+- [x] Rama aislada con interruptor activado por defecto y deduplicación local de aperturas, primeros movimientos y primeros regresos.
+- [x] Receptor Cloudflare Worker y esquema D1 para totales diarios, sin datos de movimientos ni identificadores.
+- [ ] Autorizar la cuenta de Cloudflare y desplegar el receptor definitivo. La revisión de la rama precede a su publicación en la app habitual.

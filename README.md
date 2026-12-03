@@ -150,3 +150,33 @@ Para actualizar una publicación, vuelve a compilar y sustituye sus archivos est
 - `src/App.tsx` y `src/components/` contienen las vistas, los formularios y los ajustes.
 - `vite.config.ts` configura la compilación, el manifiesto y la precarga sin conexión.
 - `PROGRESS.md` recoge las fases y la verificación realizada. Los avisos de las dependencias distribuidas se incluyen en `public/avisos-de-terceros.txt`.
+
+## Contador de uso en la rama experimental
+
+**Ajustes → Privacidad → Compartir estadísticas anónimas** empieza activo. Mi Dinero cuenta la primera apertura de cada día, el primer ingreso o gasto desde que se usa el contador y el primer regreso en otro día. La preferencia y la deduplicación se guardan en la instalación y quedan fuera de las copias de seguridad. Al desactivarlo se descartan los eventos pendientes de envío.
+
+La app comparte únicamente el tipo de evento con el Worker. D1 guarda totales por día de recepción en la zona horaria de Madrid y por tipo. El registro del Worker está desactivado. Los recuentos son por instalación, incluyen solo los envíos que llegan al receptor y pueden ser aproximados. Sin conexión, se guardan localmente para cuando vuelva la red. Un envío iniciado se intenta una vez para evitar duplicados cuando se pierde la respuesta.
+
+### Configurar Cloudflare y la app
+
+En una cuenta de Cloudflare con Workers y D1 disponibles en el plan gratuito, autoriza Wrangler con `npx wrangler@4 login`. Usa estos pasos en la rama `contador-anonimo`.
+
+1. Desde `usage-worker/`, ejecuta `npx wrangler@4 d1 create mi-dinero-uso`. Copia el identificador de la base al campo `database_id` de `wrangler.jsonc`. Configura `APP_ORIGIN` con el origen exacto de la web que vaya a enviar los eventos.
+2. En la misma carpeta, ejecuta `npx wrangler@4 d1 execute mi-dinero-uso --remote --file schema.sql` y luego `npx wrangler@4 deploy`. El receptor quedará en la URL del Worker con la ruta `/events`.
+3. Desde la raíz, para preparar la compilación con esa URL, ejecuta `VITE_USAGE_ENDPOINT=https://mi-dinero-uso.TU-SUBDOMINIO.workers.dev/events npm run build -- --outDir docs` y `touch docs/.nojekyll`. Una compilación sin esa variable mantiene el interruptor disponible y omite los envíos.
+
+Los pasos de Cloudflare crean el receptor y la base en tu cuenta. Para llevar esa compilación a la web habitual, revisa la rama y aprueba su integración en `main`.
+
+Para probarlo en local, aplica `schema.sql` con `wrangler d1 execute mi-dinero-uso --local --file schema.sql` desde `usage-worker/` y arranca `wrangler dev --port 8892 --var APP_ORIGIN:http://127.0.0.1:4176`. Desde la raíz, ejecuta `VITE_USAGE_ENDPOINT=http://127.0.0.1:8892/events npm run test:e2e -- --grep 'las estadísticas de uso'`.
+
+### Consultar los totales
+
+En la consola de D1 de tu cuenta elige la base `mi-dinero-uso` y ejecuta esta consulta. El Worker solo recibe eventos y la consulta se hace desde Cloudflare.
+
+```sql
+SELECT day, event, total
+FROM daily_usage
+ORDER BY day DESC, event;
+```
+
+`open` es la apertura diaria, `first_movement` es el primer ingreso o gasto y `return` es el primer regreso en otro día.

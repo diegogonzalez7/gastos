@@ -3,9 +3,10 @@ import { savedDesign, savedTheme, validDesign, validTheme, type Design, type The
 import { readFavorites } from './favorites'
 import { calendarDay, defaultCategories, equalEntry, legacyCategories, mergeCategoryConfigs, newEntryId, validMonth, type BackupExtras, type CategoryConfig, type Entry, type Favorite, type Ledger } from './ledger'
 import { sameReminder, type Reminder } from './reminders'
+import { changeUsageEnabled, defaultUsageState, type UsageState } from './usageState'
 
 interface LedgerDB extends DBSchema {
-  settings: { key: 'openingCents' | 'historyStart' | 'theme' | 'design' | 'favorites' | 'categories', value: number | string | Favorite[] | CategoryConfig }
+  settings: { key: 'openingCents' | 'historyStart' | 'theme' | 'design' | 'favorites' | 'categories' | 'usage', value: number | string | Favorite[] | CategoryConfig | UsageState }
   entries: { key: string, value: Entry }
   reminders: { key: string, value: Reminder }
 }
@@ -35,20 +36,34 @@ function database() {
   return connection
 }
 
-export async function readLedger(): Promise<Ledger & Required<BackupExtras> & { reminders: Reminder[] }> {
+export async function readLedger(): Promise<Ledger & Required<BackupExtras> & { reminders: Reminder[], usageEnabled: boolean }> {
   const tx = (await database()).transaction(['entries', 'settings', 'reminders'])
   const settings = tx.objectStore('settings')
-  const [entries, opening, reminders, start, theme, design, favorites, categoryConfig] = await Promise.all([
+  const [entries, opening, reminders, start, theme, design, favorites, categoryConfig, usage] = await Promise.all([
     tx.objectStore('entries').getAll(), settings.get('openingCents'), tx.objectStore('reminders').getAll(), settings.get('historyStart'),
     settings.get('theme'), settings.get('design'), settings.get('favorites'), settings.get('categories') as Promise<CategoryConfig | undefined>,
+    settings.get('usage') as Promise<UsageState | undefined>,
   ])
   return {
-    entries, openingCents: typeof opening === 'number' ? opening : 0, reminders,
+    entries, openingCents: typeof opening === 'number' ? opening : 0, reminders, usageEnabled: usage?.enabled ?? defaultUsageState.enabled,
     categoryConfig: categoryConfig ?? legacyCategories,
     favorites: Array.isArray(favorites) ? favorites : readFavorites(),
     settings: { historyStart: validMonth(start) ? start : '2026-09',
       theme: validTheme(theme) ? theme : savedTheme(), design: validDesign(design) ? design : savedDesign() },
   }
+}
+
+export async function updateUsage(change: (state: UsageState) => UsageState) {
+  const tx = (await database()).transaction('settings', 'readwrite')
+  const current = (await tx.store.get('usage') as UsageState | undefined) ?? defaultUsageState
+  const next = change(current)
+  if (next !== current) await tx.store.put(next, 'usage')
+  await tx.done
+}
+
+export async function saveUsageEnabled(enabled: boolean) {
+  await updateUsage(state => changeUsageEnabled(state, enabled))
+  notifyReaders()
 }
 
 export async function saveCategories(next: CategoryConfig, expected: CategoryConfig) {

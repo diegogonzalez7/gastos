@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive, Bell, CalendarClock, Check, ChevronRight, CircleAlert, Database, Ellipsis, LayoutDashboard,
-  List, MonitorSmartphone, Moon, Palette, PieChart, Plus, Settings, SlidersHorizontal, Sun, X, type LucideIcon,
+  List, MonitorSmartphone, Moon, Palette, PieChart, Plus, Settings, Shield, SlidersHorizontal, Sun, X, type LucideIcon,
 } from 'lucide-react'
 import {
   accountBalances, calendarDay, capitalize, categoryCatalog, dateLabel, defaultCategories, displayCategory, entriesThrough, latestFirst, monthLabel, monthly, shiftMonth, summarize, type CategoryId, type Entry, type Refund,
@@ -26,6 +26,9 @@ import { annualReport, monthlyReport } from './monthlyReport'
 import type { Reminder } from './reminders'
 import { DesignPicker } from './components/DesignPicker'
 import { MovementConfirmation } from './components/MovementConfirmation'
+import { PrivacySettings } from './components/PrivacySettings'
+import { sendPendingUsage, trackUsage, usageConfigured } from './usage'
+import { defaultUsageState } from './usageState'
 import { cacheAppearance, designLabel, hasLandscape, savedDesign, savedTheme, type Design, type Theme } from './appearance'
 
 const pages = {
@@ -41,6 +44,7 @@ const settingsSections = [
   { id: 'categories', label: 'Categorías', detail: 'Añadir, renombrar y ocultar', icon: PieChart },
   { id: 'appearance', label: 'Apariencia', detail: 'Tema y diseño', icon: Palette },
   { id: 'monthly-alert', label: 'Notificaciones', detail: 'Aviso del cierre mensual', icon: CalendarClock },
+  { id: 'privacy', label: 'Privacidad', detail: 'Estadísticas de uso', icon: Shield },
   { id: 'backup', label: 'Copias de seguridad', detail: 'Dropbox, exportar y restaurar', icon: Archive },
 ] as const
 
@@ -84,6 +88,7 @@ export default function App() {
   const [dismissedReminderDay, setDismissedReminderDay] = useState<string | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadError, setLoadError] = useState('')
+  const [usageEnabled, setUsageEnabled] = useState(defaultUsageState.enabled)
   const [editor, setEditor] = useState<(EditorDraft & { fromTodayReminders?: boolean }) | null>(null)
   const [refundDialog, setRefundDialog] = useState<{ entry: Entry, selected?: Refund } | null>(null)
   const [categoryConfig, setCategoryConfig] = useState(defaultCategories)
@@ -112,6 +117,7 @@ export default function App() {
         setDesign(ledger.settings.design)
         setFavorites(ledger.favorites)
         setCategoryConfig(ledger.categoryConfig)
+        setUsageEnabled(ledger.usageEnabled)
         cacheAppearance(ledger.settings.theme, ledger.settings.design)
         setLoadState('ready')
       }
@@ -120,6 +126,17 @@ export default function App() {
     }
   }, [])
   useEffect(() => { void reload(); return watchEntries(reload) }, [reload])
+  useEffect(() => {
+    if (loadState !== 'ready' || !usageEnabled || !usageConfigured) return
+    const opened = () => { if (!document.hidden) void trackUsage('open') }
+    opened()
+    document.addEventListener('visibilitychange', opened)
+    window.addEventListener('online', sendPendingUsage)
+    return () => {
+      document.removeEventListener('visibilitychange', opened)
+      window.removeEventListener('online', sendPendingUsage)
+    }
+  }, [loadState, usageEnabled])
   useEffect(() => {
     let timer: number
     let localMonth = calendarDay().slice(0, 7)
@@ -276,6 +293,7 @@ export default function App() {
   }
   function movementSaved(entry: Entry) {
     if (editor?.original) { saved(entry.date, 'Cambios guardados'); return }
+    if (entry.kind !== 'withdrawal') void trackUsage('first_movement')
     const paidReminder = editor?.reminder
     if (paidReminder) setReminders(current => current.map(item => item.id === paidReminder.id ? { ...item, paid: true } : item))
     setEntries(current => latestFirst([...current.filter(item => item.id !== entry.id), entry]))
@@ -376,7 +394,7 @@ export default function App() {
     {utility === 'settings' && <Modal title="Ajustes" onClose={closeUtility}>
       <div className="settings-navigation">
         {settingsSections.map(({ id, label, detail, icon: Icon }) => <button key={id} type="button" aria-label={label}
-          aria-describedby={`settings-${id}`} aria-haspopup="dialog" disabled={(id === 'general' || id === 'categories') && loadState !== 'ready'}
+          aria-describedby={`settings-${id}`} aria-haspopup="dialog" disabled={(id === 'general' || id === 'categories' || id === 'privacy') && loadState !== 'ready'}
           onClick={() => setUtility(id)}>
           <span className="utility-icon"><Icon size={19} /></span>
           <span><strong>{label}</strong><small id={`settings-${id}`}>{detail}</small></span>
@@ -385,6 +403,8 @@ export default function App() {
       </div>
       <p className="local-note settings-local-note"><Database size={17} />Tus datos se guardan en este dispositivo.</p>
     </Modal>}
+    {utility === 'privacy' && <PrivacySettings enabled={usageEnabled} onClose={closeUtility} onBack={backToSettings}
+      onChange={next => { setUsageEnabled(next); void reload() }} />}
     {utility === 'categories' && <CategorySettings config={categoryConfig} onClose={closeUtility} onBack={backToSettings}
       onSaved={next => { setCategoryConfig(next); void reload() }} />}
     {utility === 'appearance' && <Modal title="Apariencia" onClose={closeUtility} onBack={backToSettings}>
