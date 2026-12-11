@@ -58,16 +58,15 @@ export function FittedAmount({ cents, className, showSign = false }: { cents: nu
   </div>
 }
 
-export function AmountInput({ label, value, onChange, inputRef, selectOnFocus = false, required = true }: {
+export function AmountInput({ label, value, onChange, selectOnFocus = false, required = true }: {
   label: string, value: string, onChange: (value: string) => void, selectOnFocus?: boolean, required?: boolean,
-  inputRef?: RefObject<HTMLInputElement | null>,
 }) {
   const placeholder = '0,00'
   return <label className="field">{label}
     <span className="amount-input money">
       <span className="amount-input-value">
         <span className="amount-input-measure" aria-hidden="true">{value || placeholder}</span>
-        <input ref={inputRef} type="text" inputMode="decimal" placeholder={placeholder} aria-label={label}
+        <input type="text" inputMode="decimal" placeholder={placeholder} aria-label={label}
           maxLength={20} required={required} autoComplete="off" value={value}
           onFocus={selectOnFocus ? event => event.currentTarget.select() : undefined}
           onChange={event => {

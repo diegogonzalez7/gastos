@@ -39,7 +39,6 @@ const pages = {
 type Page = keyof typeof pages
 const pageIds = Object.keys(pages) as Page[]
 const seenReportKey = 'mi-dinero:seen-monthly-story'
-const newMovementHash = '#nuevo-movimiento'
 const settingsSections = [
   { id: 'general', label: 'General', detail: 'Mes de inicio', icon: SlidersHorizontal },
   { id: 'categories', label: 'Categorías', detail: 'Añadir, renombrar y ocultar', icon: PieChart },
@@ -170,23 +169,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.toggleAttribute('data-app-ready', loadState !== 'loading')
   }, [loadState])
-  const canOpenShortcut = loadState === 'ready' && !editor && !utility &&
-    editingOpening === null && !refundDialog && !storyPeriod && !confirmation
   useEffect(() => {
-    const navigate = () => {
-      if (location.hash === newMovementHash) {
-        if (loadState !== 'ready') return
-        history.replaceState(history.state, '', '#' + page)
-        if (canOpenShortcut) setEditor({ date: calendarDay(), focusAmount: true })
-        return
-      }
-      setPage(pageFromHash())
-      window.scrollTo(0, 0)
-    }
-    if (location.hash === newMovementHash) navigate()
+    const navigate = () => { setPage(pageFromHash()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
-  }, [loadState, page, canOpenShortcut])
+  }, [])
   useEffect(() => {
     document.title = pages[page].label + ' · Mi Dinero'
   }, [page])

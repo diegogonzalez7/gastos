@@ -1,5 +1,5 @@
 import { useCategories } from '../categoryContext'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Banknote, Copy, RotateCcw, Trash2 } from 'lucide-react'
 import { calendarDay, displayCategory, MAX_CONCEPT, money, monthLabel, netExpense, newEntryId, parseAmount, paymentSource, refundedCents, validDay, type CategoryId, type Entry, type Kind, type PaymentSource } from '../ledger'
 import { favoriteName, type Favorite } from '../favorites'
@@ -7,7 +7,7 @@ import type { Reminder } from '../reminders'
 import { changeEntry, saveEntry, saveReminderPayment, storageMessage } from '../storage'
 import { AmountInput, finishDialog, Modal } from './ui'
 
-export interface EditorDraft { original?: Entry, copy?: Entry, category?: CategoryId, date: string, favorite?: Favorite, mode?: 'favorite', reminder?: Reminder, focusAmount?: boolean }
+export interface EditorDraft { original?: Entry, copy?: Entry, category?: CategoryId, date: string, favorite?: Favorite, mode?: 'favorite', reminder?: Reminder }
 
 export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, onRefunds, onSaved, onDeleted, onFavorite }: {
   firstHistoryDay: string, today: string,
@@ -46,10 +46,6 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const amountRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (draft.focusAmount) amountRef.current?.focus()
-  }, [draft.focusAmount])
   const monthHintId = useId()
   const paymentLabelId = useId()
   const machineHintId = useId()
@@ -158,7 +154,7 @@ export function Editor({ draft, firstHistoryDay, today, onClose, onDuplicate, on
       </div>}
       {alreadyRefunded > 0 && <p className="entry-hint">Este movimiento tiene reembolsos vinculados y se conserva como gasto.</p>}
       {kind === 'withdrawal' && <p className="entry-hint">Sacar efectivo reduce el saldo bancario. Los gastos se registran al usar ese dinero.</p>}
-      <AmountInput label="Importe" value={amount} onChange={setAmount} inputRef={amountRef} />
+      <AmountInput label="Importe" value={amount} onChange={setAmount} />
       {!editingFavorite && <div className={'entry-date' + (differentMonth ? ' different-month' : '')}>
         <label className="field">Fecha<input type="date" name="date" required min={firstHistoryDay} max={today}
           aria-describedby={differentMonth ? monthHintId : undefined} value={date} onChange={e => setDate(e.target.value)} /></label>

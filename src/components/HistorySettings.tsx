@@ -3,9 +3,6 @@ import { calendarDay, capitalize, dateLabel, validMonth } from '../ledger'
 import { saveHistoryStart, storageMessage } from '../storage'
 import { Modal } from './ui'
 
-const shortcutUrl = (import.meta.env.VITE_MOVEMENT_SHORTCUT_URL ?? '').trim()
-const hasShortcut = /^https:\/\/www\.icloud\.com\/shortcuts\/[a-z0-9-]+\/?$/i.test(shortcutUrl)
-
 const months = Array.from({ length: 12 }, (_, index) => {
   const value = String(index + 1).padStart(2, '0')
   return { value, label: capitalize(dateLabel(`2026-${value}-01`, { month: 'long' })) }
@@ -51,11 +48,6 @@ export function HistorySettings({ start, onClose, onBack, onSaved }: {
       {error && <p className="form-error" role="alert">{error}</p>}
       <button className="primary wide" type="submit" disabled={busy || start === next}>{busy ? 'Guardando…' : 'Guardar mes de inicio'}</button>
     </form>
-    {hasShortcut && <section className="reminder-alert monthly-alert-option">
-      <h3>Atajos del iPhone</h3>
-      <p>En el iPhone, abre el enlace y confirma con Añadir atajo. Después puedes elegir «Nuevo movimiento» en el widget de Atajos.</p>
-      <a className="secondary" href={shortcutUrl} target="_blank" rel="noreferrer">Añadir atajo de nuevo movimiento</a>
-    </section>}
     <details className="iphone-install"><summary>Instalar en la pantalla de inicio del iPhone</summary>
       <p>Abre Mi Dinero en Safari mediante HTTPS. Pulsa Compartir, elige Añadir a la pantalla de inicio y confirma con Añadir. Si aparece Abrir como app web, déjalo activado.</p>
     </details>
