@@ -218,6 +218,29 @@ test('Ajustes agrupa las opciones y permite volver desde sus secciones', async (
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('el acceso de nuevo movimiento abre el formulario una vez y conserva un borrador abierto', async ({ page }) => {
+  const shortcut = './#nuevo-movimiento'
+  await page.goto('about:blank')
+  await page.goto(shortcut)
+  const editor = page.getByRole('dialog', { name: 'Nuevo movimiento', exact: true })
+  const amount = editor.getByLabel('Importe', { exact: true })
+  await expect(amount).toBeFocused()
+  await expect(editor.getByLabel('Fecha')).toHaveValue('2026-11-25')
+
+  await amount.fill('12,34')
+  await page.evaluate(() => { location.hash = 'nuevo-movimiento' })
+  await expect(page).toHaveURL(/#resumen$/)
+  await expect(amount).toHaveValue('12,34')
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Nuevo movimiento' })).toBeEnabled()
+  await expect(editor).toHaveCount(0)
+  await navigate(page, 'Movimientos')
+  await page.goto(shortcut)
+  await expect(amount).toBeFocused()
+  await expect(page).toHaveURL(/#movimientos$/)
+})
+
 test('el mes de inicio se puede ampliar, se recuerda y controla los periodos visibles', async ({ page }) => {
   const settings = await openGeneral(page)
   await expect(settings.getByLabel('Mes', { exact: true })).toHaveValue('01')

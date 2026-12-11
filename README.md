@@ -119,6 +119,18 @@ La compilación genera el sitio estático en `dist/`. Abre la dirección de la v
 3. **Android.** En Chrome, abre el menú **⋮** y selecciona **Instalar aplicación** o **Añadir a la pantalla de inicio → Instalar**, según la versión.
 4. Inicia **Mi Dinero** desde su icono. Abre la app instalada una primera vez con conexión antes de usarla en modo avión.
 
+## Atajo de nuevo movimiento para iPhone
+
+Para ofrecer el atajo en **Ajustes → General**, crea una vez en Atajos de Apple un atajo llamado **Nuevo movimiento** con la acción **Abrir URLs** y esta dirección:
+
+```text
+https://diegogonzalez7.github.io/gastos/#nuevo-movimiento
+```
+
+El enlace de iCloud de la versión publicada se configura en `VITE_MOVEMENT_SHORTCUT_URL` en `.env.production`. Si reemplazas el atajo, comparte el nuevo desde Atajos y actualiza esa variable antes de compilar. Quien lo instale solo tiene que confirmar **Añadir atajo** y, si quiere, elegirlo en el widget de Atajos.
+
+Para verificar la integración, ejecuta el atajo en un iPhone con Mi Dinero ya instalado y comprueba que abre el formulario en la misma instalación donde está el historial.
+
 ## Pruebas
 
 ```sh
